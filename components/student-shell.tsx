@@ -31,6 +31,7 @@ export function StudentShell({
   showAdultReturn?: boolean;
 }) {
   const pathname = usePathname();
+  const isDemo = basePath === "/demo/student-portal";
   const [showSettings, setShowSettings] = useState(false);
   const [realStudentName, setRealStudentName] = useState<string | null>(null);
 
@@ -61,11 +62,11 @@ export function StudentShell({
 
   return (
     <StudentPhoneFrame>
-      {showAdultReturn ? <FloatingModeToggle mode="student" /> : null}
+      {showAdultReturn && !isDemo ? <FloatingModeToggle mode="student" /> : null}
       {showSettings && <StudentSettingsPanel onClose={() => setShowSettings(false)} />}
 
       <header className="sticky top-0 z-30 border-b border-slate-100 bg-white/95 backdrop-blur-xl">
-        <div className="grid grid-cols-[80px_1fr_80px] items-center gap-2 px-4 py-3">
+        <div className={isDemo ? "grid grid-cols-[auto_1fr_auto] items-center gap-2 px-4 py-3" : "grid grid-cols-[80px_1fr_80px] items-center gap-2 px-4 py-3"}>
           <div className="flex items-center justify-start">
             <StudentAvatar name={realStudentName ?? "Estudiante"} className="h-10 w-10 text-base shadow-sm" />
           </div>
@@ -96,14 +97,22 @@ export function StudentShell({
             >
               <AmikoIcon name="settings" className="h-5 w-5" />
             </button>
-            <Link
+            {isDemo && showAdultReturn && (
+              <Link
+                href="/demo/adulto"
+                className="focus-ring inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-amiko-mint px-3 text-xs font-black text-amiko-navy transition hover:bg-amiko-sky"
+              >
+                Modo adulto
+              </Link>
+            )}
+            {!isDemo && <Link
               href={basePath}
               className="focus-ring relative flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-amiko-sky"
               aria-label="Notificaciones"
             >
               <AmikoIcon name="bell" className="h-5 w-5" />
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
-            </Link>
+            </Link>}
           </div>
         </div>
       </header>

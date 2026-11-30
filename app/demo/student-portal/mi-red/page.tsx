@@ -129,7 +129,7 @@ export default function DemoMiRedPage() {
           <div className="flex items-center gap-3">
             <AmikoIcon name="check" className="h-6 w-6 shrink-0 text-amiko-green" />
             <p className="text-sm font-black leading-6 text-green-800">
-              Listo. {alertContact} recibió el aviso en esta demo.
+              Aviso para {alertContact} simulado en este dispositivo.
             </p>
           </div>
         </div>

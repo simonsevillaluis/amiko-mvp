@@ -6,7 +6,7 @@ import { AdaptedTaskResult } from "@/components/adapted-task-result";
 import { AppShell } from "@/components/app-shell";
 import { Card, PageHeader } from "@/components/ui";
 import { type AdaptationResult } from "@/lib/adapt-task";
-import { ADAPTATION_SESSION_KEY } from "@/app/adapt-task/page";
+import { ADAPTATION_SESSION_KEY } from "@/lib/adaptation-session";
 
 function readAdaptation(): AdaptationResult | null {
   if (typeof window === "undefined") return null;

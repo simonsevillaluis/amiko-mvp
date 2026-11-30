@@ -15,7 +15,7 @@ const quickOptions = [
   "Tarea larga",
 ];
 
-export const ADAPTATION_SESSION_KEY = "amiko_current_adaptation";
+import { ADAPTATION_SESSION_KEY } from "@/lib/adaptation-session";
 
 function AdaptTaskForm() {
   const router = useRouter();

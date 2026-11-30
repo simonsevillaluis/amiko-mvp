@@ -50,21 +50,37 @@ const OVERLAY =
   "fixed inset-0 z-[60] flex flex-col overflow-hidden bg-[#EDF4FF] text-amiko-ink sm:left-1/2 sm:right-auto sm:w-full sm:max-w-[430px] sm:-translate-x-1/2 sm:shadow-[0_24px_80px_rgba(9,54,124,0.24)]";
 
 function getDemoReply(text: string) {
-  const normalized = text.toLowerCase();
+  const normalized = text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
   if (normalized.includes("pausa") || normalized.includes("calma")) {
     return "Hagamos una pausa corta. Respira lento tres veces. Luego decides con tu adulto si sigues.";
   }
 
-  if (normalized.includes("adulto") || normalized.includes("ayuda")) {
+  if (/\b(?:adulto|avisar)\b/.test(normalized)) {
     return "Puedo ayudarte a pedir apoyo. Di: necesito que revisemos este paso juntos.";
   }
 
-  if (normalized.includes("paso") || normalized.includes("ordenar")) {
-    return "Vamos con una sola cosa: lee la primera instruccion. Despues dime que palabra no entiendes.";
+  if (/\b(?:pasos?|ordenar|entendi|entiendo)\b/.test(normalized)) {
+    return "Vamos de a una cosa. Copia aquí la instrucción que no entendiste y dime qué palabra te cuesta.";
   }
 
-  return "Estoy contigo. Cuentame que parte se trabo y buscamos un primer paso claro.";
+  if (/\b(?:matematicas|sumas?|restas?)\b/.test(normalized)) {
+    return "Si tienes una suma, escribe los dos números uno debajo del otro. Empieza por sumar las unidades, los números de la derecha.";
+  }
+
+  if (/\b(?:leer|lectura|cuento)\b/.test(normalized)) {
+    return "Lee el título y la primera oración. Luego dime quién aparece o qué sucede en esa oración.";
+  }
+
+  if (/\b(?:tareas?|deberes|ejercicios?|estudiar)\b/.test(normalized)) {
+    return "Empecemos por elegir una sola tarea. ¿Es de matemáticas, lectura u otra materia?";
+  }
+
+  if (/^(?:hola|buenas|buenos dias|buenas tardes)[!¡.\s]*$/.test(normalized)) {
+    return "¡Hola! ¿Quieres empezar una tarea, entender un paso o hacer una pausa?";
+  }
+
+  return "Cuéntame qué quieres hacer. Puedes probar con «quiero empezar una tarea» o «no entendí el paso».";
 }
 
 export default function DemoAmikoPage() {
@@ -101,18 +117,6 @@ export default function DemoAmikoPage() {
     setShowStarters(false);
     setLoading(true);
 
-    if (isDemo) {
-      window.setTimeout(() => {
-        idRef.current += 1;
-        setMessages((prev) => [
-          ...prev,
-          { id: `a-${idRef.current}`, role: "amiko", text: getDemoReply(cleanText) },
-        ]);
-        setLoading(false);
-      }, 450);
-      return;
-    }
-
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -122,15 +126,16 @@ export default function DemoAmikoPage() {
           history: messages
             .filter((m) => m.id !== "welcome")
             .map((m) => ({ role: m.role === "amiko" ? "model" : "user", text: m.text })),
-          studentName: undefined,
           mode: "student",
+          demo: isDemo,
         }),
       });
 
       const data = await res.json();
-      const replyText = data.error
-        ? "Ahora no pude responder bien. Intentemos de nuevo en un momento."
-        : data.text ?? "No pude responder. Intentemos otra vez.";
+      if (!res.ok || typeof data.text !== "string" || !data.text.trim()) {
+        throw new Error("Chat unavailable");
+      }
+      const replyText = data.text;
 
       setMessages((prev) => [
         ...prev,
@@ -140,7 +145,9 @@ export default function DemoAmikoPage() {
     } catch {
       setMessages((prev) => [
         ...prev,
-        { id: `a-${idRef.current + 1}`, role: "amiko", text: "Sin conexion. Intentemos de nuevo." },
+        { id: `a-${idRef.current + 1}`, role: "amiko", text: isDemo
+          ? `La IA no está disponible ahora. Respuesta de ejemplo: ${getDemoReply(cleanText)}`
+          : "Ahora no pude responder. Inténtalo de nuevo en un momento." },
       ]);
       idRef.current += 1;
     } finally {
@@ -161,7 +168,7 @@ export default function DemoAmikoPage() {
           </Link>
           <div className="flex items-center justify-center gap-2">
             <AmikoMark className="h-7 w-7 shrink-0" />
-            <h1 className="text-lg font-black text-amiko-navy">Amiko IA</h1>
+            <h1 className="text-lg font-black text-amiko-navy">{isDemo ? "Amiko (demo)" : "Amiko IA"}</h1>
           </div>
           <button
             type="button"
@@ -258,7 +265,8 @@ export default function DemoAmikoPage() {
                 send(inputText);
               }
             }}
-            placeholder="Escribeme algo..."
+            placeholder="Escríbeme algo…"
+            maxLength={isDemo ? 2000 : undefined}
             disabled={loading}
             className="min-w-0 flex-1 rounded-full border border-blue-100 bg-slate-50 px-4 py-3 text-sm font-bold text-amiko-ink placeholder:text-slate-400 outline-none focus:border-amiko-blue disabled:opacity-60"
           />

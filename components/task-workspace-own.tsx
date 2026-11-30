@@ -54,7 +54,7 @@ const helpChips = [
   "Quiero pedir ayuda",
 ];
 
-export function TaskWorkspaceOwn({ onExit }: { onExit: () => void }) {
+export function TaskWorkspaceOwn({ onExit, demoMode = false }: { onExit: () => void; demoMode?: boolean }) {
   const [sources, setSources] = useState<SourceItem[]>([]);
   const [showUpload, setShowUpload] = useState(false);
 
@@ -94,6 +94,11 @@ export function TaskWorkspaceOwn({ onExit }: { onExit: () => void }) {
           <AmikoIcon name="task" className="h-5 w-5" />
         </div>
       </header>
+      {demoMode && (
+        <p className="bg-amiko-sky px-4 py-2 text-center text-sm font-bold text-amiko-navy">
+          Vista de ejemplo. Los controles muestran cómo se añadirían materiales.
+        </p>
+      )}
 
       <main className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
         <section className="rounded-[28px] bg-amiko-sky/40 p-5">

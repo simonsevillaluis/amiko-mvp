@@ -204,17 +204,18 @@ export default function AventuraPage() {
     ? "/student-portal"
     : "/demo/student-portal";
 
+  const isDemo = basePath === "/demo/student-portal";
   const mockTask = studentPortalTasks.find((t) => t.id === taskId);
   const [realTask, setRealTask] = useState<RealTask | null>(null);
   // Start as "done" when a mock task is found — avoids calling setState inside the effect
-  const [loadState, setLoadState] = useState<"loading" | "done">(mockTask ? "done" : "loading");
+  const [loadState, setLoadState] = useState<"loading" | "done">(mockTask || isDemo ? "done" : "loading");
 
   const handleExit = useCallback(() => {
     router.push(basePath);
   }, [router, basePath]);
 
   useEffect(() => {
-    if (mockTask) return;
+    if (mockTask || isDemo) return;
 
     const supabase = createClient();
     supabase.auth.getUser().then(async ({ data: { user } }) => {
@@ -241,11 +242,11 @@ export default function AventuraPage() {
       }
       setLoadState("done");
     });
-  }, [taskId, mockTask]);
+  }, [taskId, mockTask, isDemo]);
 
   // Mock task found — use the rich existing experience
   if (mockTask) {
-    return <StudentAdventure task={mockTask} onExit={handleExit} demoMode={false} />;
+    return <StudentAdventure task={mockTask} onExit={handleExit} demoMode={isDemo} />;
   }
 
   if (loadState === "loading") return <LoadingShell />;

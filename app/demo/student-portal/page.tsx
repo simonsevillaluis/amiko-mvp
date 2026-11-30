@@ -369,6 +369,7 @@ export default function DemoStudentPortalPage() {
   const basePath = pathname.startsWith("/student-portal")
     ? "/student-portal"
     : "/demo/student-portal";
+  const isDemo = basePath === "/demo/student-portal";
   const [showCheckin, setShowCheckin] = useState(false);
   const [view, setView] = useState<StudentView>("home");
   const [selectedTask, setSelectedTask] = useState<StudentPortalTask | null>(null);
@@ -383,6 +384,8 @@ export default function DemoStudentPortalPage() {
 
   // Fetch first registered student name and real adapted tasks from Supabase
   useEffect(() => {
+    if (isDemo) return;
+
     const supabase = createClient();
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
@@ -416,15 +419,17 @@ export default function DemoStudentPortalPage() {
         );
       }
     });
-  }, []);
+  }, [isDemo]);
 
   useEffect(() => {
+    if (isDemo) return;
+
     const handle = window.setTimeout(() => {
       setShowCheckin(shouldShowCheckin());
     }, 0);
 
     return () => window.clearTimeout(handle);
-  }, []);
+  }, [isDemo]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -506,7 +511,7 @@ export default function DemoStudentPortalPage() {
   }
 
   if (view === "task-own") {
-    return <TaskWorkspaceOwn onExit={() => setView("home")} />;
+    return <TaskWorkspaceOwn demoMode={isDemo} onExit={() => setView("home")} />;
   }
 
   const displayName = realStudentName;

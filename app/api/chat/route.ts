@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getGeminiModel } from "@/lib/gemini";
 
 // Prompt para adultos (padres/cuidadores) — modo por defecto
 const SYSTEM_PROMPT = `Eres Amiko, un asistente pedagógico inclusivo especializado en acompañar a niños y niñas con Trastorno del Espectro Autista (TEA).
@@ -316,6 +317,7 @@ export async function POST(request: Request) {
   let supportLevel = "";
   let visualPreferences = "";
   let studentNotes = "";
+  let isDemo = false;
 
   try {
     const body = await request.json();
@@ -327,12 +329,24 @@ export async function POST(request: Request) {
     supportLevel = typeof body.supportLevel === "string" ? body.supportLevel : "";
     visualPreferences = typeof body.visualPreferences === "string" ? body.visualPreferences : "";
     studentNotes = typeof body.notes === "string" ? body.notes : "";
+    isDemo = body.demo === true;
   } catch {
     return NextResponse.json({ error: "Cuerpo de solicitud inválido." }, { status: 400 });
   }
 
   if (!message) {
     return NextResponse.json({ error: "El mensaje es requerido." }, { status: 400 });
+  }
+
+  if (isDemo) {
+    if (message.length > 2000) {
+      return NextResponse.json({ error: "El mensaje es demasiado largo." }, { status: 400 });
+    }
+    mode = "student";
+    studentName = schoolGrade = supportLevel = visualPreferences = studentNotes = "";
+    history = history.slice(-12).filter(
+      (entry) => entry && (entry.role === "user" || entry.role === "model") && typeof entry.text === "string",
+    ).map(({ role, text }) => ({ role, text: text.slice(0, 2000) }));
   }
 
   const studentContext = buildStudentContext({
@@ -356,7 +370,7 @@ export async function POST(request: Request) {
     try {
       const { GoogleGenerativeAI } = await import("@google/generative-ai");
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash", systemInstruction });
+      const model = genAI.getGenerativeModel({ model: getGeminiModel(), systemInstruction });
       const chat = model.startChat({
         history: history.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
       });
@@ -365,10 +379,16 @@ export async function POST(request: Request) {
         setTimeout(() => reject(new Error("Gemini timeout")), FAST_PROVIDER_TIMEOUT_MS)
       );
       replyText = (await Promise.race([chat.sendMessage(message), timeoutPromise])).response.text();
-      success = true;
-    } catch (err) {
-      console.error("[chat] Gemini failed:", (err as Error).message);
+      success = Boolean(replyText.trim());
+    } catch {
+      console.warn("[chat] Gemini request failed");
     }
+  }
+
+  if (isDemo) {
+    return success
+      ? NextResponse.json({ text: replyText })
+      : NextResponse.json({ error: "La IA no está disponible en este momento." }, { status: 503 });
   }
 
   // 2. DeepSeek — fast API, 7s timeout

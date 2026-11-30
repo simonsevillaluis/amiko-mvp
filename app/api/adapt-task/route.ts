@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getGeminiModel } from "@/lib/gemini";
 import { generateMockAdaptation, type AdaptationResult } from "@/lib/adapt-task";
 import { getStudentProfiles } from "@/lib/supabase/students";
 import { saveAdaptedTask } from "@/lib/supabase/tasks";
@@ -135,8 +136,9 @@ export async function POST(request: Request) {
       console.log("Trying Gemini API...");
       const { GoogleGenerativeAI } = await import("@google/generative-ai");
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+      const modelName = getGeminiModel();
       const model = genAI.getGenerativeModel({
-        model: "gemini-2.0-flash",
+        model: modelName,
         systemInstruction: ADAPT_SYSTEM_PROMPT,
       });
 
@@ -148,7 +150,7 @@ export async function POST(request: Request) {
       const parsed = parseAdaptationJson(raw);
       if (parsed) {
         adaptation = { originalText: taskText, ...parsed };
-        usedModelName = "gemini-2.0-flash";
+        usedModelName = modelName;
       }
     } catch (err) {
       console.error("Gemini adapt-task error, falling back...", err);
