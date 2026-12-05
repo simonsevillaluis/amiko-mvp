@@ -1,3 +1,37 @@
+export const STUDENT_BREAK_SIGNAL = "amiko:student-break-signal";
+
+const MATH_DRAFTS_KEY = "amiko_demo_math_drafts";
+type MathDraft = { exerciseId: string; answer: string };
+
+function getMathDrafts(): Record<string, MathDraft> {
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(MATH_DRAFTS_KEY) ?? "{}");
+    return stored && typeof stored === "object" && !Array.isArray(stored)
+      ? stored as Record<string, MathDraft>
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getMathDraft(taskId: string, exerciseId: string): string {
+  const draft = getMathDrafts()[taskId];
+  return draft?.exerciseId === exerciseId && typeof draft.answer === "string" ? draft.answer : "";
+}
+
+export function saveMathDraft(taskId: string, exerciseId: string, answer: string): void {
+  const drafts = getMathDrafts();
+  if (answer) drafts[taskId] = { exerciseId, answer };
+  else if (drafts[taskId]?.exerciseId === exerciseId) delete drafts[taskId];
+  else return;
+
+  try {
+    window.localStorage.setItem(MATH_DRAFTS_KEY, JSON.stringify(drafts));
+  } catch {
+    // The current answer still works when browser storage is unavailable.
+  }
+}
+
 export type ProgressEventType =
   | "step_completed"
   | "help_requested"
@@ -49,6 +83,9 @@ export function saveProgressEvent(
 
   if (typeof window !== "undefined") {
     localStorage.setItem(getKeys().storageKey, JSON.stringify(events));
+    if (eventType === "frustration_reported") {
+      window.dispatchEvent(new Event(STUDENT_BREAK_SIGNAL));
+    }
   }
 
   return event;
@@ -65,14 +102,37 @@ export function getProgressEvents(): LocalProgressEvent[] {
   }
 }
 
+// Returns a zero-based index, or stepCount when all steps are complete.
+export function getFirstPendingTaskStep(taskId: string, stepCount: number): number {
+  const completedSteps = new Set<number>();
+  for (const event of getProgressEvents()) {
+    if (event.taskId !== taskId) continue;
+    if (event.eventType === "task_completed") return stepCount;
+    if (event.eventType === "step_completed" && event.stepNumber !== undefined) {
+      completedSteps.add(event.stepNumber);
+    }
+  }
+
+  for (let index = 0; index < stepCount; index++) {
+    if (!completedSteps.has(index + 1)) return index;
+  }
+
+  return stepCount;
+}
+
 export function clearProgressEvents(): void {
   if (typeof window !== "undefined") {
     localStorage.removeItem(getKeys().storageKey);
+    if (window.location.pathname.startsWith("/demo/")) localStorage.removeItem(MATH_DRAFTS_KEY);
   }
 }
 
 export function resetTaskProgress(taskId: string): void {
   if (typeof window === "undefined") return;
+  if (window.location.pathname.startsWith("/demo/")) {
+    const draft = getMathDrafts()[taskId];
+    if (draft) saveMathDraft(taskId, draft.exerciseId, "");
+  }
   const events = getProgressEvents().filter((e) => e.taskId !== taskId);
   localStorage.setItem(getKeys().storageKey, JSON.stringify(events));
 }

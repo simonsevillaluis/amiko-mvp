@@ -1,18 +1,43 @@
 "use client";
 
 import { AmikoIcon } from "@/components/amiko-icon";
-import { breakActivities } from "@/lib/student-mock-data";
+import { getFirstPendingTaskStep, getMathDraft, getProgressEvents } from "@/lib/local-progress";
 import { playSound } from "@/lib/sounds";
+import { studentPortalTasks } from "@/lib/student-mock-data";
 import { soundSettings } from "@/lib/student-sound-settings";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
-const breakActivityEmojis: Record<string, string> = {
-  water: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Droplet/3D/droplet_3d.png",
-  stretch: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Flexed%20biceps/Default/3D/flexed_biceps_3d_default.png",
-  draw: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Artist%20palette/3D/artist_palette_3d.png",
-  eyes: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Zzz/3D/zzz_3d.png",
-  calm: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Person%20in%20lotus%20position/Default/3D/person_in_lotus_position_3d_default.png",
-};
+function getResumableMathStep() {
+  const events = getProgressEvents();
+  const completedTasks = new Set(
+    events.filter((event) => event.eventType === "task_completed").map((event) => event.taskId),
+  );
+  const startedTasks = new Set(
+    events.slice().reverse().filter((event) =>
+      event.eventType === "step_completed" ||
+      event.eventType === "task_paused" ||
+      event.eventType === "help_requested",
+    ).map((event) => event.taskId),
+  );
+
+  const candidateIds = new Set([...startedTasks, ...studentPortalTasks.map((task) => task.id)]);
+  for (const taskId of candidateIds) {
+    if (completedTasks.has(taskId)) continue;
+
+    const task = studentPortalTasks.find((item) => item.id === taskId);
+    const exerciseCount = task?.mathExercises?.length ?? 0;
+    if (task?.taskType !== "math" || exerciseCount === 0) continue;
+
+    const index = getFirstPendingTaskStep(taskId, exerciseCount);
+    const exercise = task.mathExercises?.[index];
+    if (exercise && (startedTasks.has(taskId) || getMathDraft(taskId, exercise.id))) {
+      return { taskId, step: index + 1 };
+    }
+  }
+
+  return null;
+}
 
 const tools = [
   {
@@ -26,21 +51,21 @@ const tools = [
   },
   {
     title: "Pasos",
-    description: "Ver una cosa a la vez",
+    description: "Elegir una tarea",
     bg: "bg-emerald-50/50",
     border: "border-emerald-100/60 hover:border-emerald-200/80",
     iconBg: "bg-emerald-100/80 shadow-sm",
     emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Clipboard/3D/clipboard_3d.png",
-    route: null,
+    route: "steps",
   },
   {
     title: "Pedir ayuda",
-    description: "Avisar a tu adulto",
+    description: "Ir a Mi Red",
     bg: "bg-orange-50/50",
     border: "border-orange-100/60 hover:border-orange-200/80",
     iconBg: "bg-orange-100/80 shadow-sm",
     emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Raised%20hand/Default/3D/raised_hand_3d_default.png",
-    route: null,
+    route: "mi-red",
   },
   {
     title: "Dibujar",
@@ -56,9 +81,20 @@ const tools = [
 export default function DemoRecursosPage() {
   const router = useRouter();
   const pathname = usePathname();
-  const basePath = pathname.startsWith("/demo")
+  const isDemo = pathname.startsWith("/demo/");
+  const basePath = isDemo
     ? "/demo/student-portal"
     : "/student-portal";
+  const [pendingStep, setPendingStep] = useState<ReturnType<typeof getResumableMathStep>>(null);
+
+  useEffect(() => {
+    if (!isDemo) return;
+
+    const timer = window.setTimeout(() => setPendingStep(getResumableMathStep()), 0);
+    return () => window.clearTimeout(timer);
+  }, [isDemo, pathname]);
+
+  const resumeStep = isDemo ? pendingStep : null;
 
   return (
     <>
@@ -90,7 +126,12 @@ export default function DemoRecursosPage() {
             type="button"
             onClick={() => {
               if (soundSettings.canPlay()) playSound("tap");
-              if (tool.route) {
+              if (tool.route === "steps") {
+                const step = isDemo ? getResumableMathStep() : null;
+                router.push(step ? `${basePath}/aventura/${step.taskId}` : `${basePath}#tareas-asignadas`);
+              } else if (tool.route === "mi-red") {
+                router.push(`${basePath}/mi-red`);
+              } else if (tool.route) {
                 router.push(`${basePath}/recursos/${tool.route}`);
               }
             }}
@@ -105,43 +146,13 @@ export default function DemoRecursosPage() {
                 {tool.title}
               </span>
               <span className="mt-0.5 block text-xs font-bold leading-5 text-amiko-muted">
-                {tool.description}
+                {tool.route === "steps" && resumeStep ? `Retomar paso ${resumeStep.step}` : tool.description}
               </span>
             </span>
           </button>
         ))}
       </section>
 
-      {/* Pausas rápidas */}
-      <section>
-        <div className="mb-3 flex items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Pause%20button/3D/pause_button_3d.png" alt="" className="h-5 w-5 object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.style.display = "none"; }} />
-          <h2 className="text-base font-black text-amiko-ink">Pausas rápidas</h2>
-        </div>
-        <div className="space-y-2">
-          {breakActivities.slice(0, 5).map((activity) => {
-            const emojiUrl = breakActivityEmojis[activity.icon] || "";
-            return (
-              <button
-                key={activity.label}
-                type="button"
-                onClick={() => {
-                  if (soundSettings.canPlay()) playSound("tap");
-                }}
-                className="focus-ring flex min-h-14 w-full items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 text-left shadow-sm transition active:scale-[0.98] hover:border-amiko-green/30 hover:bg-amiko-mint/20"
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-50 border border-slate-100 p-1">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={emojiUrl} alt={activity.label} className="h-8 w-8 object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.style.display = "none"; }} />
-                </span>
-                <span className="flex-1 text-sm font-black text-amiko-ink">{activity.label}</span>
-                <AmikoIcon name="chevron" className="h-4 w-4 text-slate-300" />
-              </button>
-            );
-          })}
-        </div>
-      </section>
     </>
   );
 }

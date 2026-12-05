@@ -15,6 +15,8 @@ import {
   type StudentPortalTask,
 } from "@/lib/student-mock-data";
 import {
+  getFirstPendingTaskStep,
+  getMathDraft,
   getProgressEvents,
   markCheckinDone,
   resetTaskProgress,
@@ -198,15 +200,19 @@ function getStatusConfig(status: TaskStatus) {
   }
 }
 
+type TaskProgress = { progress: number; status: TaskStatus; resumeStep?: number };
+
 function TaskCard({
   task,
   progress = 0,
   status = "por_empezar",
+  resumeStep,
   onSelect,
 }: {
   task: StudentPortalTask;
   progress?: number;
   status?: TaskStatus;
+  resumeStep?: number;
   onSelect: () => void;
 }) {
   const subjectStyles = getSubjectStyles(task.icon);
@@ -257,7 +263,7 @@ function TaskCard({
           {config.label}
         </span>
         <StudentButton as="span" variant={config.actionVariant} isGroupChild className="min-h-9 px-4 text-xs">
-          {config.actionLabel}
+          {resumeStep ? `Retomar paso ${resumeStep}` : config.actionLabel}
           <AmikoIcon name={config.actionIcon} className="h-3.5 w-3.5" />
         </StudentButton>
       </div>
@@ -275,7 +281,7 @@ function TaskHistoryView({
   onBack,
 }: {
   tasks: StudentPortalTask[];
-  progressMap: Record<string, { progress: number; status: TaskStatus }>;
+  progressMap: Record<string, TaskProgress>;
   onRepeat: (task: StudentPortalTask) => void;
   onBack: () => void;
 }) {
@@ -302,7 +308,7 @@ function TaskHistoryView({
               className="h-7 w-7 object-contain"
               onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.style.display = "none"; }}
             />
-            <h1 className="text-lg font-black text-amiko-navy">Historial</h1>
+            <h1 className="text-lg font-black text-amiko-navy">Tareas terminadas</h1>
           </div>
           <div />
         </div>
@@ -319,7 +325,8 @@ function TaskHistoryView({
               className="h-16 w-16 object-contain opacity-50"
               onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.style.display = "none"; }}
             />
-            <p className="text-base font-black text-amiko-muted">Todavía no hay tareas completadas.</p>
+            <p className="text-base font-black text-amiko-muted">Todavía no terminaste una tarea.</p>
+            <StudentButton type="button" onClick={onBack}>Ver mis tareas</StudentButton>
           </div>
         ) : (
           <div className="space-y-3">
@@ -374,7 +381,7 @@ export default function DemoStudentPortalPage() {
   const [view, setView] = useState<StudentView>("home");
   const [selectedTask, setSelectedTask] = useState<StudentPortalTask | null>(null);
   const [taskProgressMap, setTaskProgressMap] = useState<
-    Record<string, { progress: number; status: TaskStatus }>
+    Record<string, TaskProgress>
   >({});
 
   const [realStudentName, setRealStudentName] = useState<string | null>(null);
@@ -435,7 +442,7 @@ export default function DemoStudentPortalPage() {
     const handle = window.setTimeout(() => {
       // Load local progress events dynamically
     const events = getProgressEvents();
-    const map: Record<string, { progress: number; status: TaskStatus }> = {};
+    const map: Record<string, TaskProgress> = {};
 
     studentPortalTasks.forEach((task) => {
       const taskEvents = events.filter((e) => e.taskId === task.id);
@@ -450,8 +457,14 @@ export default function DemoStudentPortalPage() {
         const totalSteps = task.mathExercises?.length || task.steps.length || 1;
         const progress = Math.min(Math.round((uniqueSteps.size / totalSteps) * 100), 99);
 
+        const exercises = task.mathExercises ?? [];
+        const stepCount = task.taskType === "math" ? exercises.length : task.steps.length;
+        const pendingIndex = isDemo ? getFirstPendingTaskStep(task.id, stepCount) : stepCount;
+        const pendingExercise = exercises[pendingIndex];
+        const hasDraft = Boolean(pendingExercise && getMathDraft(task.id, pendingExercise.id));
+
         let status: TaskStatus = "por_empezar";
-        if (progress > 0 || taskEvents.length > 0) {
+        if (progress > 0 || taskEvents.length > 0 || hasDraft) {
           status = "en_progreso";
           // If the most recent event is a help request, mark status as help requested
           const sortedEvents = [...taskEvents].sort(
@@ -463,7 +476,11 @@ export default function DemoStudentPortalPage() {
           }
         }
 
-        map[task.id] = { progress, status };
+        map[task.id] = {
+          progress,
+          status,
+          resumeStep: pendingIndex < stepCount && (taskEvents.length || hasDraft) ? pendingIndex + 1 : undefined,
+        };
       }
     });
 
@@ -471,7 +488,7 @@ export default function DemoStudentPortalPage() {
     }, 0);
 
     return () => window.clearTimeout(handle);
-  }, [view]);
+  }, [isDemo, view]);
 
   const handleRepeatTask = useCallback((task: StudentPortalTask) => {
     resetTaskProgress(task.id);
@@ -504,7 +521,7 @@ export default function DemoStudentPortalPage() {
           setView("home");
           setSelectedTask(null);
         }}
-        demoMode
+        demoMode={isDemo}
         studentName={realStudentName}
       />
     );
@@ -585,7 +602,7 @@ export default function DemoStudentPortalPage() {
       )}
 
       {/* ── Mis tareas asignadas ───────────────────────────────────────── */}
-      <section className="mb-7">
+      <section id="tareas-asignadas" className="mb-7 scroll-mt-20">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-black text-amiko-ink">Tareas asignadas</h2>
           <button
@@ -595,7 +612,7 @@ export default function DemoStudentPortalPage() {
             aria-label="Ver historial"
           >
             <AmikoIcon name="clock" className="h-4 w-4" />
-            <span>Historial</span>
+            <span>Terminadas</span>
             {(() => {
               const doneCount = studentPortalTasks.filter(
                 (t) => taskProgressMap[t.id]?.status === "terminada"
@@ -624,6 +641,7 @@ export default function DemoStudentPortalPage() {
                     task={task}
                     progress={statusInfo.progress}
                     status={statusInfo.status}
+                    resumeStep={statusInfo.resumeStep}
                     onSelect={() => {
                       if (soundSettings.canPlay()) playSound("tap");
                       setSelectedTask(task);
@@ -651,7 +669,6 @@ export default function DemoStudentPortalPage() {
         )}
       </section>
 
-      {/* ── Mis estudios (creados por el estudiante) ──────────────────────── */}
       <section className="mb-6">
         <div className="mb-3 flex items-center gap-2">
           <h2 className="text-lg font-black text-amiko-ink">Mis estudios</h2>

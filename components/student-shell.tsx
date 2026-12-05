@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { AmikoIcon, type AmikoIconName } from "@/components/amiko-icon";
-import { FeedbackFab } from "@/components/feedback-fab";
-import { FloatingModeToggle } from "@/components/floating-mode-toggle";
+import { FloatingShellActions } from "@/components/floating-shell-actions";
+import { StudentBreakArea } from "@/components/student-break-notice";
 import { StudentPhoneFrame } from "@/components/student-phone-frame";
 import { StudentAvatar } from "@/components/student-portal-icons";
 import { StudentSettingsPanel } from "@/components/student-settings-panel";
@@ -62,11 +62,10 @@ export function StudentShell({
 
   return (
     <StudentPhoneFrame>
-      {showAdultReturn && !isDemo ? <FloatingModeToggle mode="student" /> : null}
       {showSettings && <StudentSettingsPanel onClose={() => setShowSettings(false)} />}
 
       <header className="sticky top-0 z-30 border-b border-slate-100 bg-white/95 backdrop-blur-xl">
-        <div className={isDemo ? "grid grid-cols-[auto_1fr_auto] items-center gap-2 px-4 py-3" : "grid grid-cols-[80px_1fr_80px] items-center gap-2 px-4 py-3"}>
+        <div className="grid grid-cols-[40px_1fr_40px] items-center gap-2 px-4 py-3">
           <div className="flex items-center justify-start">
             <StudentAvatar name={realStudentName ?? "Estudiante"} className="h-10 w-10 text-base shadow-sm" />
           </div>
@@ -97,31 +96,17 @@ export function StudentShell({
             >
               <AmikoIcon name="settings" className="h-5 w-5" />
             </button>
-            {isDemo && showAdultReturn && (
-              <Link
-                href="/demo/adulto"
-                className="focus-ring inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-amiko-mint px-3 text-xs font-black text-amiko-navy transition hover:bg-amiko-sky"
-              >
-                Modo adulto
-              </Link>
-            )}
-            {!isDemo && <Link
-              href={basePath}
-              className="focus-ring relative flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-amiko-sky"
-              aria-label="Notificaciones"
-            >
-              <AmikoIcon name="bell" className="h-5 w-5" />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
-            </Link>}
           </div>
         </div>
       </header>
 
-      <main className="px-5 py-5 pb-28">
-        {children}
-      </main>
+      <StudentBreakArea basePath={basePath}>
+        <main className="px-5 py-5 pb-28">
+          {children}
+        </main>
+      </StudentBreakArea>
 
-      <FeedbackFab offsetClassName="bottom-[9.5rem] left-4" />
+      <FloatingShellActions mode="student" demoMode={isDemo} showModeToggle={showAdultReturn} />
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-100 bg-white/95 px-2 py-1 shadow-[0_-4px_16px_rgba(23,32,46,0.07)] backdrop-blur-xl sm:left-1/2 sm:right-auto sm:w-full sm:max-w-[430px] sm:-translate-x-1/2">
         <div className="grid grid-cols-4">

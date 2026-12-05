@@ -249,7 +249,7 @@ async function callOpenAiChatAPI(
 
     const data = await response.json();
     const content = data.choices?.[0]?.message?.content;
-    if (!content) throw new Error("Invalid API response: choices[0].message.content missing");
+    if (typeof content !== "string" || !content.trim()) throw new Error("Invalid API response: choices[0].message.content missing");
     return content;
   } finally {
     clearTimeout(timer);
@@ -385,36 +385,12 @@ export async function POST(request: Request) {
     }
   }
 
-  if (isDemo) {
-    return success
-      ? NextResponse.json({ text: replyText })
-      : NextResponse.json({ error: "La IA no está disponible en este momento." }, { status: 503 });
-  }
-
-  // 2. DeepSeek — fast API, 7s timeout
-  if (!success && process.env.DEEPSEEK_API_KEY) {
-    try {
-      replyText = await callOpenAiChatAPI(
-        "https://api.deepseek.com/v1/chat/completions",
-        "deepseek-chat",
-        process.env.DEEPSEEK_API_KEY,
-        systemInstruction, history, message,
-        clientSignal
-        // uses FAST_PROVIDER_TIMEOUT_MS default
-      );
-      success = true;
-    } catch (err) {
-      console.error("[chat] DeepSeek failed:", (err as Error).message);
-      // Auth/config error — no point retrying other NVIDIA models either with same key pattern
-    }
-  }
-
-  // 3. NVIDIA NIM — slower inference, 10s timeout; try one reliable model only
+  // 2. DeepSeek vía NVIDIA NIM
   if (!success && process.env.NVIDIA_API_KEY && !clientSignal.aborted) {
     try {
       replyText = await callOpenAiChatAPI(
         "https://integrate.api.nvidia.com/v1/chat/completions",
-        "meta/llama-3.1-70b-instruct",
+        process.env.NVIDIA_DEEPSEEK_MODEL?.trim() || "deepseek-ai/deepseek-v4-flash",
         process.env.NVIDIA_API_KEY,
         systemInstruction, history, message,
         clientSignal,
@@ -424,7 +400,7 @@ export async function POST(request: Request) {
     } catch (err) {
       console.error("[chat] NVIDIA NIM failed:", (err as Error).message);
       // If the first model returns a fast-fail status, try one fallback model
-      if (!isFastFail(err) && !clientSignal.aborted) {
+      if (!isDemo && !isFastFail(err) && !clientSignal.aborted) {
         try {
           replyText = await callOpenAiChatAPI(
             "https://integrate.api.nvidia.com/v1/chat/completions",
@@ -440,6 +416,29 @@ export async function POST(request: Request) {
         }
       }
     }
+  }
+
+  // 3. DeepSeek directo
+  if (!success && process.env.DEEPSEEK_API_KEY && !clientSignal.aborted) {
+    try {
+      replyText = await callOpenAiChatAPI(
+        "https://api.deepseek.com/chat/completions",
+        "deepseek-flash",
+        process.env.DEEPSEEK_API_KEY,
+        systemInstruction, history, message,
+        clientSignal
+        // uses FAST_PROVIDER_TIMEOUT_MS default
+      );
+      success = true;
+    } catch (err) {
+      console.error("[chat] DeepSeek failed:", (err as Error).message);
+    }
+  }
+
+  if (isDemo) {
+    return success
+      ? NextResponse.json({ text: replyText })
+      : NextResponse.json({ error: "La IA no está disponible en este momento." }, { status: 503 });
   }
 
   // 4. Generic helpful fallback (never exposes API key status to users)

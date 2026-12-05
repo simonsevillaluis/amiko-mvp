@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { AmikoIcon } from "@/components/amiko-icon";
 import { StudentAvatar } from "@/components/student-portal-icons";
 import { saveProgressEvent } from "@/lib/local-progress";
@@ -16,14 +17,40 @@ const roleImg: Record<string, string> = {
 };
 
 export default function DemoMiRedPage() {
+  const pathname = usePathname();
+  const isDemo = pathname.startsWith("/demo/");
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertContact, setAlertContact] = useState("");
+  const [alertCount, setAlertCount] = useState(0);
+  const hideTimerRef = useRef<number | null>(null);
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (alertVisible) {
+      bannerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [alertVisible, alertCount]);
 
   function notifyAdult(kind: string, contactName?: string) {
     saveProgressEvent("help_requested", "general", undefined, kind);
     setAlertContact(contactName ?? "tu adulto");
     setAlertVisible(true);
-    window.setTimeout(() => setAlertVisible(false), 3500);
+    setAlertCount((count) => count + 1);
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+    }
+    hideTimerRef.current = window.setTimeout(() => {
+      setAlertVisible(false);
+      hideTimerRef.current = null;
+    }, 3500);
   }
 
   return (
@@ -99,7 +126,9 @@ export default function DemoMiRedPage() {
               Necesito ayuda
             </span>
             <span className="mt-0.5 block text-sm font-bold text-white/80">
-              Amiko avisará a tu adulto.
+              {isDemo
+                ? "Guarda tu solicitud en este navegador."
+                : "La solicitud se guarda en este dispositivo."}
             </span>
           </span>
         </button>
@@ -117,7 +146,9 @@ export default function DemoMiRedPage() {
               Quiero una pausa
             </span>
             <span className="mt-0.5 block text-sm font-bold text-amiko-muted">
-              Tu adulto sabrá que necesitas un momento.
+              {isDemo
+                ? "Guarda tu pedido de pausa en este navegador."
+                : "Tu adulto sabrá que necesitas un momento."}
             </span>
           </span>
         </button>
@@ -125,12 +156,28 @@ export default function DemoMiRedPage() {
 
       {/* Notification banner */}
       {alertVisible && (
-        <div className="mt-4 rounded-2xl border border-amiko-green/20 bg-amiko-mint p-4 shadow-card">
+        <div
+          ref={bannerRef}
+          role="status"
+          aria-live="polite"
+          className="mt-4 rounded-2xl border border-amiko-green/20 bg-amiko-mint p-4 shadow-card"
+        >
           <div className="flex items-center gap-3">
             <AmikoIcon name="check" className="h-6 w-6 shrink-0 text-amiko-green" />
-            <p className="text-sm font-black leading-6 text-green-800">
-              Aviso para {alertContact} simulado en este dispositivo.
-            </p>
+            {isDemo ? (
+              <div>
+                <p className="text-sm font-black leading-6 text-green-800">
+                  Tu solicitud se guardó en este navegador.
+                </p>
+                <p className="text-xs font-bold leading-5 text-green-800/80">
+                  En esta demo no se envía una notificación a {alertContact}.
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm font-black leading-6 text-green-800">
+                Aviso para {alertContact} simulado en este dispositivo.
+              </p>
+            )}
           </div>
         </div>
       )}

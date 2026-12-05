@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStudentTaskPause } from "@/components/student-break-notice";
 import { AmikoIcon } from "@/components/amiko-icon";
 import { ArasaacPictogram } from "@/components/arasaac-pictogram";
 import { ParticleBurst } from "@/components/particle-burst";
@@ -11,7 +12,14 @@ import {
   type MathExercise,
   type StudentPortalTask,
 } from "@/lib/student-mock-data";
-import { saveProgressEvent } from "@/lib/local-progress";
+import {
+  getFirstPendingTaskStep,
+  getMathDraft,
+  getProgressEvents,
+  saveMathDraft,
+  saveProgressEvent,
+  STUDENT_BREAK_SIGNAL,
+} from "@/lib/local-progress";
 import { playSound } from "@/lib/sounds";
 import { soundSettings } from "@/lib/student-sound-settings";
 
@@ -44,13 +52,16 @@ function getAmikoMsg(
   checked: boolean,
   isCorrect: boolean,
 ): string {
-  if (checked && isCorrect) return "¡Exacto! Muy bien. Vamos al siguiente.";
+  if (checked && isCorrect) return "¡Bien! Lo resolviste.";
   if (checked && !isCorrect) {
     return ex.missingSlot === "a" || ex.missingSlot === "b"
-      ? "Casi. Pensá: ¿qué número sumado (o restado) al otro da ese resultado?"
-      : "Casi. Revisá cada columna de derecha a izquierda.";
+      ? "Probá con otro número."
+      : "Empezá por los números de la derecha.";
   }
-  if (hintLevel === 0) return ex.amikoIntro;
+  if (hintLevel === 0) {
+    if (ex.missingSlot === "a" || ex.missingSlot === "b") return "¿Qué número falta?";
+    return ex.operator === "+" ? "Sumá los números." : "Restá los números.";
+  }
   return ex.hints[Math.min(hintLevel - 1, 2)];
 }
 
@@ -109,12 +120,13 @@ function WorkspaceTabBar({
 
 // ─── AMIKO speech bubble ──────────────────────────────────────────────────────
 
-function AmikoBubble({ message }: { message: string }) {
+function AmikoBubble({ message, action }: { message: string; action?: ReactNode }) {
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-2">
       <AmikoMark className="h-9 w-9 shrink-0" />
-      <div className="rounded-2xl rounded-tl-sm bg-amiko-sky px-4 py-3 shadow-sm">
-        <p className="text-sm font-black leading-6 text-amiko-navy">{message}</p>
+      <div className="flex min-w-0 items-center gap-2 rounded-2xl rounded-tl-sm bg-amiko-sky py-1 pl-3 pr-1">
+        <p className="py-1.5 text-sm font-black leading-5 text-amiko-navy">{message}</p>
+        {action}
       </div>
     </div>
   );
@@ -351,6 +363,74 @@ function FuentesTab({
 
 // ─── TAB: AMIKO ───────────────────────────────────────────────────────────────
 
+function ReadMathInstruction({ exercise }: { exercise: MathExercise }) {
+  const currentSpeech = useRef<SpeechSynthesisUtterance | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [audioError, setAudioError] = useState("");
+
+  useEffect(() => () => {
+    if (!currentSpeech.current) return;
+    currentSpeech.current = null;
+    window.speechSynthesis.cancel();
+  }, []);
+
+  function toggleSpeech() {
+    if (currentSpeech.current) {
+      currentSpeech.current = null;
+      window.speechSynthesis.cancel();
+      setPlaying(false);
+      return;
+    }
+
+    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+      setAudioError("No hay audio en este navegador.");
+      return;
+    }
+
+    const operation = exercise.operator === "+" ? "más" : "menos";
+    const left = exercise.missingSlot === "a" ? "un número" : exercise.a;
+    const right = exercise.missingSlot === "b" ? "un número" : exercise.b;
+    const expression = `${left} ${operation} ${right}`;
+    const instruction = exercise.missingSlot === "a" || exercise.missingSlot === "b"
+      ? `${expression} es igual a ${exercise.answer}. ¿Qué número falta?`
+      : `Resuelve: ${expression}.`;
+
+    const speech = new SpeechSynthesisUtterance(instruction);
+    speech.lang = "es-ES";
+    speech.rate = 0.9;
+    speech.onend = () => {
+      if (currentSpeech.current !== speech) return;
+      currentSpeech.current = null;
+      setPlaying(false);
+    };
+    speech.onerror = () => {
+      if (currentSpeech.current !== speech) return;
+      currentSpeech.current = null;
+      setPlaying(false);
+      setAudioError("No se oyó. Probá otra vez.");
+    };
+
+    setAudioError("");
+    currentSpeech.current = speech;
+    setPlaying(true);
+    window.speechSynthesis.speak(speech);
+  }
+
+  return (
+    <div className="shrink-0">
+      <button
+        type="button"
+        onClick={toggleSpeech}
+        className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-xs font-black text-amiko-navy transition hover:bg-white/80"
+      >
+        <AmikoIcon name={playing ? "pause" : "play"} className="h-4 w-4" />
+        {playing ? "Parar" : "Escuchar"}
+      </button>
+      {audioError && <p role="status" className="max-w-28 px-2 pb-1 text-xs font-bold text-amiko-navy">{audioError}</p>}
+    </div>
+  );
+}
+
 function AmikoTab({
   exercises,
   currentIdx,
@@ -358,6 +438,7 @@ function AmikoTab({
   answer,
   checked,
   isCorrect,
+  pauseOpen,
   onAnswerChange,
   onRevisar,
   onNext,
@@ -369,6 +450,7 @@ function AmikoTab({
   answer: string;
   checked: boolean;
   isCorrect: boolean;
+  pauseOpen: boolean;
   onAnswerChange: (v: string) => void;
   onRevisar: () => void;
   onNext: () => void;
@@ -398,7 +480,10 @@ function AmikoTab({
 
       {/* Chat area */}
       <div className="flex-1 overflow-y-auto px-5 pb-4 pt-4">
-        <AmikoBubble message={amikoMsg} />
+        <AmikoBubble
+          message={amikoMsg}
+          action={!pauseOpen && !(checked && isCorrect) ? <ReadMathInstruction key={ex.id} exercise={ex} /> : undefined}
+        />
 
         {hintLevel > 0 && !checked && (
           <div className="mt-3 flex items-center gap-2 pl-12">
@@ -415,7 +500,7 @@ function AmikoTab({
           </div>
         )}
 
-        <div className="mt-5">
+        <div className="mt-4">
           <MathColumn
             ex={ex}
             answer={answer}
@@ -458,6 +543,44 @@ function AmikoTab({
 
 // ─── TAB: RECURSOS ────────────────────────────────────────────────────────────
 
+function WorkedMathExample({ exercise }: { exercise: MathExercise }) {
+  const adding = exercise.operator === "+";
+  let equation = adding ? "23 + 14 = 37" : "37 − 14 = 23";
+  let steps = adding
+    ? ["Sumá los de la derecha: 3 + 4 = 7.", "Sumá los de la izquierda: 2 + 1 = 3."]
+    : ["Restá los de la derecha: 7 − 4 = 3.", "Restá los de la izquierda: 3 − 1 = 2."];
+
+  if (exercise.missingSlot === "a" || exercise.missingSlot === "b") {
+    const missingFirst = exercise.missingSlot === "a";
+    if (adding) {
+      equation = missingFirst ? "? + 12 = 17" : "12 + ? = 17";
+      steps = ["Restá 12 de 17: 17 − 12 = 5.", "El número que falta es 5."];
+    } else if (missingFirst) {
+      equation = "? − 5 = 12";
+      steps = ["Sumá 12 y 5: 12 + 5 = 17.", "El número que falta es 17."];
+    } else {
+      equation = "17 − ? = 12";
+      steps = ["Restá 12 de 17: 17 − 12 = 5.", "El número que falta es 5."];
+    }
+  }
+
+  return (
+    <details className="group mb-4 rounded-2xl border border-blue-100 bg-white px-3">
+      <summary className="focus-ring flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl text-sm font-black text-amiko-navy [&::-webkit-details-marker]:hidden">
+        <AmikoIcon name="task" className="h-4 w-4" />
+        Ver ejemplo
+        <AmikoIcon name="chevron" className="ml-auto h-4 w-4 group-open:rotate-90" />
+      </summary>
+      <div className="border-t border-blue-100 px-1 pb-3 pt-2">
+        <p className="text-lg font-black tabular-nums text-amiko-navy">{equation}</p>
+        <ol className="ml-5 mt-2 list-decimal space-y-1 text-sm leading-5 text-amiko-ink">
+          {steps.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+      </div>
+    </details>
+  );
+}
+
 function RecursosTab({
   task,
   ex,
@@ -481,6 +604,8 @@ function RecursosTab({
     <div className="flex-1 overflow-y-auto bg-[#F7F9FC] px-5 py-4">
       {!taskDone ? (
         <>
+          <WorkedMathExample key={ex.id} exercise={ex} />
+
           {/* ── Nota del adulto ──────────────────────────────────────── */}
           {task.tutorNote && (
             <div className="mb-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm">
@@ -577,32 +702,6 @@ function RecursosTab({
             })}
           </div>
 
-          {/* ── Más ayuda (próximamente) ─────────────────────────────── */}
-          <p className="mb-2 mt-5 text-xs font-black uppercase tracking-[0.14em] text-amiko-muted">
-            Más ayuda
-          </p>
-          <div className="space-y-2 opacity-55">
-            {[
-              { emoji: "📝", label: "Ver ejemplo resuelto",   sub: "Un ejercicio completo paso a paso"  },
-              { emoji: "🔊", label: "Escuchar explicación",    sub: "Amiko lo explica en voz alta"       },
-              { emoji: "🔁", label: "Practicar otro parecido", sub: "Un ejercicio similar para entrenar" },
-              { emoji: "❓", label: "Mini quiz al terminar",   sub: "3 preguntas de repaso rápido"       },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white px-4 py-3"
-              >
-                <span className="select-none text-xl">{item.emoji}</span>
-                <div className="flex-1">
-                  <p className="text-sm font-black text-amiko-ink">{item.label}</p>
-                  <p className="text-xs font-bold text-amiko-muted">{item.sub}</p>
-                </div>
-                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">
-                  Pronto
-                </span>
-              </div>
-            ))}
-          </div>
         </>
       ) : (
         <>
@@ -646,7 +745,7 @@ function PauseOverlay({
           Está bien parar un momento.
         </p>
         <div className="mt-5 grid grid-cols-2 gap-3">
-          {breakActivities.slice(0, 4).map((act) => {
+          {breakActivities.slice(0, 5).map((act) => {
             const on = selected === act.label;
             return (
               <button
@@ -691,11 +790,9 @@ function DoneScreen({
 }: {
   task: StudentPortalTask;
   studentName?: string | null;
-  onViewActivities: () => void;
+  onViewActivities?: () => void;
   onExit: () => void;
 }) {
-  const [emotion, setEmotion] = useState<"bien" | "regular" | "difícil" | null>(null);
-
   return (
     <div className={`${SHELL} bg-gradient-to-b from-[#FFF8E8] via-[#ECF6D0] to-[#E8F4FD]`}>
 
@@ -762,51 +859,12 @@ function DoneScreen({
           </div>
         </div>
 
-        {/* Emotion check-in */}
-        {!emotion ? (
-          <div
-            className="mt-6 w-full max-w-xs animate-slide-up rounded-3xl bg-white p-5 shadow-card"
-            style={{ animationDelay: "0.95s" }}
-          >
-            <p className="mb-3 text-center text-sm font-black text-amiko-ink">¿Cómo te fue?</p>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { key: "bien",    imgUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Smiling%20face%20with%20smiling%20eyes/3D/smiling_face_with_smiling_eyes_3d.png", label: "Bien"        },
-                  { key: "regular", imgUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Neutral%20face/3D/neutral_face_3d.png",                                                                                  label: "Más o menos" },
-                  { key: "difícil", imgUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Downcast%20face%20with%20sweat/3D/downcast_face_with_sweat_3d.png",                                                     label: "Difícil"     },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setEmotion(opt.key)}
-                  className="flex flex-col items-center gap-1 rounded-2xl border border-slate-100 p-3 transition hover:bg-amiko-sky active:scale-95"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={opt.imgUrl} alt={opt.label} className="h-9 w-9 object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.style.display = "none"; }} />
-                  <span className="text-[10px] font-black text-amiko-muted">{opt.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <p
-            className="mt-6 w-full max-w-xs animate-slide-up rounded-3xl bg-white px-6 py-4 text-center text-sm font-black text-amiko-ink shadow-card"
-            style={{ animationDelay: "0.95s" }}
-          >
-            {emotion === "bien"    ? "¡Qué bueno! Lo registramos."    : ""}
-            {emotion === "regular" ? "Gracias por contarme. Seguimos." : ""}
-            {emotion === "difícil" ? "Gracias. Tu adulto lo vera."     : ""}
-          </p>
-        )}
-
         {/* Action buttons */}
         <div
           className="mt-6 flex w-full max-w-xs animate-slide-up flex-col gap-3"
           style={{ animationDelay: "1.1s" }}
         >
-          <button
+          {onViewActivities && <button
             type="button"
             onClick={onViewActivities}
             className="min-h-12 rounded-full bg-amiko-blue px-6 text-sm font-black text-white shadow-card transition hover:brightness-95"
@@ -814,7 +872,7 @@ function DoneScreen({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Sparkles/3D/sparkles_3d.png" alt="" className="inline h-5 w-5 object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.style.display = "none"; }} />
             {" "}Ver cierre tranquilo
-          </button>
+          </button>}
           <button
             type="button"
             onClick={onExit}
@@ -846,6 +904,7 @@ export function StudentTaskWorkspace({
   task,
   onExit,
   studentName,
+  demoMode = false,
 }: {
   task: StudentPortalTask;
   onExit: () => void;
@@ -858,12 +917,16 @@ export function StudentTaskWorkspace({
   );
 
   const isMath    = task.taskType === "math" && (task.mathExercises?.length ?? 0) > 0;
-  const exercises = task.mathExercises ?? [];
+  const exercises = useMemo(() => task.mathExercises ?? [], [task.mathExercises]);
+  const stepCount = isMath ? exercises.length : task.steps.length;
 
   const [phase,      setPhase]      = useState<Phase>("ready");
   const [activeTab,  setActiveTab]  = useState<WorkspaceTab>("amiko");
   const [taskDone,   setTaskDone]   = useState(false);
   const [showPause,  setShowPause]  = useState(false);
+
+  const openPause = useCallback(() => setShowPause(true), []);
+  useStudentTaskPause(openPause, phase === "workspace" && !taskDone);
 
   const [currentIdx, setCurrentIdx] = useState(0);
   const [hintLevel,  setHintLevel]  = useState(0);
@@ -871,13 +934,46 @@ export function StudentTaskWorkspace({
   const [checked,    setChecked]    = useState(false);
   const [isCorrect,  setIsCorrect]  = useState(false);
 
+  useEffect(() => {
+    if (!demoMode) return;
+
+    const timer = window.setTimeout(() => {
+      const pendingIndex = getFirstPendingTaskStep(task.id, stepCount);
+      const exercise = isMath ? exercises[pendingIndex] : undefined;
+      const draft = exercise ? getMathDraft(task.id, exercise.id) : "";
+      if (pendingIndex < stepCount && (pendingIndex > 0 || draft)) {
+        setAnswer(draft);
+        setCurrentIdx(pendingIndex);
+        setPhase("workspace");
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [demoMode, exercises, isMath, stepCount, task.id]);
+
   const currentEx = exercises[currentIdx];
+  const currentStep = task.steps[currentIdx];
   const stepNum   = currentIdx + 1;
+
+  function completeReadingOrScienceStep() {
+    save("step_completed", task.id, stepNum);
+    if (stepNum === task.steps.length) {
+      save("task_completed", task.id);
+      setTaskDone(true);
+      setPhase("done");
+    } else {
+      setCurrentIdx(stepNum);
+    }
+  }
 
   const handleExit = useCallback(() => {
     save("task_paused", task.id, stepNum);
     onExit();
   }, [onExit, save, stepNum, task.id]);
+
+  function handleAnswerChange(value: string) {
+    setAnswer(value);
+    if (demoMode && currentEx) saveMathDraft(task.id, currentEx.id, value);
+  }
 
   const handleRevisar = useCallback(() => {
     if (!currentEx) return;
@@ -886,17 +982,21 @@ export function StudentTaskWorkspace({
     setIsCorrect(correct);
     if (correct) {
       save("step_completed", task.id, stepNum);
+      if (demoMode) saveMathDraft(task.id, currentEx.id, "");
       if (soundSettings.canPlay()) playSound("confirm");
     } else {
       if (soundSettings.canPlay()) playSound("tap");
     }
-  }, [answer, currentEx, save, stepNum, task.id]);
+  }, [answer, currentEx, demoMode, save, stepNum, task.id]);
 
   const handleNoEntendi = useCallback(() => {
     if (!currentEx) return;
     const next = Math.min(hintLevel + 1, 3);
     setHintLevel(next);
     save("help_requested", task.id, stepNum, `hint_${next}`);
+    if (hintLevel === 2) {
+      window.dispatchEvent(new Event(STUDENT_BREAK_SIGNAL));
+    }
     if (soundSettings.canPlay()) playSound("discover");
   }, [currentEx, hintLevel, save, stepNum, task.id]);
 
@@ -974,6 +1074,20 @@ export function StudentTaskWorkspace({
         <button
           type="button"
           onClick={() => {
+            if (demoMode && stepCount > 0) {
+              const pendingIndex = getFirstPendingTaskStep(task.id, stepCount);
+              if (pendingIndex === stepCount) {
+                const alreadyFinished = getProgressEvents().some(
+                  (event) => event.taskId === task.id && event.eventType === "task_completed",
+                );
+                if (!alreadyFinished) save("task_completed", task.id);
+                setTaskDone(true);
+                setPhase("done");
+                return;
+              }
+              setCurrentIdx(pendingIndex);
+              if (isMath) setAnswer(getMathDraft(task.id, exercises[pendingIndex].id));
+            }
             setPhase("workspace");
             if (soundSettings.canPlay()) playSound("tap");
           }}
@@ -992,10 +1106,10 @@ export function StudentTaskWorkspace({
       <DoneScreen
         task={task}
         studentName={studentName}
-        onViewActivities={() => {
+        onViewActivities={isMath ? () => {
           setActiveTab("recursos");
           setPhase("workspace");
-        }}
+        } : undefined}
         onExit={onExit}
       />
     );
@@ -1030,7 +1144,7 @@ export function StudentTaskWorkspace({
 
         <button
           type="button"
-          onClick={() => setShowPause(true)}
+          onClick={openPause}
           className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-black text-amiko-muted transition hover:border-amiko-blue hover:text-amiko-blue"
         >
           Pausar
@@ -1050,16 +1164,34 @@ export function StudentTaskWorkspace({
             answer={answer}
             checked={checked}
             isCorrect={isCorrect}
-            onAnswerChange={setAnswer}
+            pauseOpen={showPause}
+            onAnswerChange={handleAnswerChange}
             onRevisar={handleRevisar}
             onNext={handleNext}
             onGoToRecursos={() => setActiveTab("recursos")}
           />
         )}
 
-        {activeTab === "amiko" && !isMath && (
-          <div className="flex-1 overflow-y-auto px-5 py-6">
-            <AmikoBubble message="Empecemos. Haz el primer paso con calma." />
+        {!isMath && currentStep && (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 overflow-y-auto px-5 py-5">
+              <p className="mb-3 text-sm font-bold text-amiko-muted">Paso {stepNum} de {task.steps.length}</p>
+              <AmikoBubble message={currentStep.instruction} />
+              {task.tutorNote && (
+                <details className="mt-4 rounded-2xl border border-blue-100 bg-white px-4">
+                  <summary className="focus-ring min-h-11 cursor-pointer py-3 text-sm font-black text-amiko-navy">
+                    {task.taskType === "reading" ? "Ver el cuento" : "Ver los animales"}
+                  </summary>
+                  <p className="border-t border-blue-100 py-3 text-sm leading-6 text-amiko-ink">{task.tutorNote}</p>
+                </details>
+              )}
+            </div>
+            <div className="shrink-0 px-5 pb-5 pt-2">
+              <StudentButton type="button" className="min-h-12 w-full" onClick={completeReadingOrScienceStep}>
+                <AmikoIcon name="check" className="h-5 w-5" />
+                {stepNum === task.steps.length ? "Terminar tarea" : "Ya lo hice"}
+              </StudentButton>
+            </div>
           </div>
         )}
 
@@ -1074,7 +1206,7 @@ export function StudentTaskWorkspace({
         )}
       </div>
 
-      <WorkspaceTabBar active={activeTab} onChange={setActiveTab} />
+      {isMath && <WorkspaceTabBar active={activeTab} onChange={setActiveTab} />}
     </div>
   );
 }

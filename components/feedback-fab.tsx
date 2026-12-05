@@ -26,7 +26,7 @@ function readStoredFeedback() {
   }
 }
 
-export function FeedbackFab({ offsetClassName = "bottom-[9.5rem] right-4" }: { offsetClassName?: string }) {
+export function FeedbackFab() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -87,7 +87,7 @@ export function FeedbackFab({ offsetClassName = "bottom-[9.5rem] right-4" }: { o
     <>
       {open ? (
         <div
-          className="fixed inset-0 z-[95] bg-[#162236]/35 backdrop-blur-[2px]"
+          className="pointer-events-auto fixed inset-0 z-[95] bg-[#162236]/35 backdrop-blur-[2px]"
           onClick={closePanel}
           aria-hidden="true"
         />
@@ -98,7 +98,7 @@ export function FeedbackFab({ offsetClassName = "bottom-[9.5rem] right-4" }: { o
           role="dialog"
           aria-modal="true"
           aria-labelledby="amiko-feedback-title"
-          className="fixed bottom-[12.75rem] left-4 right-4 z-[100] mx-auto w-auto max-w-[398px] rounded-[28px] border border-slate-100 bg-white p-5 shadow-[0_18px_50px_rgba(22,34,54,0.22)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
+          className="pointer-events-auto fixed bottom-32 left-4 right-4 z-[100] mx-auto w-auto max-w-[398px] rounded-[28px] border border-slate-100 bg-white p-5 shadow-[0_18px_50px_rgba(22,34,54,0.22)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
           onClick={(event) => event.stopPropagation()}
         >
           <div className="flex items-start justify-between gap-4">
@@ -202,27 +202,23 @@ export function FeedbackFab({ offsetClassName = "bottom-[9.5rem] right-4" }: { o
         </section>
       ) : null}
 
-      <div className={`fixed z-[90] ${offsetClassName} sm:left-1/2 sm:right-auto sm:w-full sm:max-w-[430px] sm:-translate-x-1/2`}>
-        <div className="pointer-events-none mx-auto flex max-w-[430px] justify-start px-0 sm:px-4">
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(true);
-              setSubmitted(false);
-            }}
-            className="pointer-events-auto focus-ring inline-flex min-h-14 items-center gap-2 rounded-full bg-[#172236] px-5 text-sm font-black text-white shadow-[0_12px_28px_rgba(23,34,54,0.28)] transition hover:brightness-95"
-            aria-label="Abrir feedback"
-          >
-            <AmikoIcon name="chat" className="h-5 w-5" />
-            <span>Feedback</span>
-            {storedCount > 0 ? (
-              <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-white/14 px-2 text-[11px] font-black">
-                {storedCount}
-              </span>
-            ) : null}
-          </button>
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          setSubmitted(false);
+        }}
+        className="focus-ring pointer-events-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-[#172236] px-3 sm:px-4 text-sm font-black text-white shadow-[0_12px_28px_rgba(23,34,54,0.28)] transition hover:brightness-95"
+        aria-label="Abrir feedback"
+      >
+        <AmikoIcon name="chat" className="h-5 w-5" />
+        <span>Feedback</span>
+        {storedCount > 0 ? (
+          <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-white/14 px-2 text-[11px] font-black">
+            {storedCount}
+          </span>
+        ) : null}
+      </button>
     </>
   );
 }
