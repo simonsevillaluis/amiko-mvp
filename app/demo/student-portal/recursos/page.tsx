@@ -73,7 +73,7 @@ export default function DemoRecursosPage() {
           </div>
           <div className="p-3 sm:p-4">
             <h2 className="text-sm font-black text-amiko-ink">Retos de lógica</h2>
-            <p className="mt-1 text-xs font-bold leading-4 text-amiko-muted">Patrones, memoria y conteo</p>
+            <p className="mt-1 text-xs font-bold leading-4 text-amiko-muted">Piezas, patrones y conteo</p>
           </div>
         </Link>
 
@@ -91,6 +91,17 @@ export default function DemoRecursosPage() {
           <div className="p-3 sm:p-4">
             <h2 className="text-sm font-black text-amiko-ink">Ruta espacial</h2>
             <p className="mt-1 text-xs font-bold leading-4 text-amiko-muted">Guía a Amiko del 1 al 6</p>
+          </div>
+        </Link>
+        <Link href={basePath + "/recursos/memoria"} className="focus-ring col-span-2 flex overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm hover:border-amiko-green">
+          <div aria-hidden="true" className="relative flex w-2/5 shrink-0 items-center justify-center gap-1 overflow-hidden bg-[#ede7fb] px-2 py-5">
+            <span className="absolute -left-5 -top-8 size-20 rounded-full bg-[#faf5ff]" />
+            <span className="relative grid size-9 -rotate-12 place-items-center rounded-xl bg-white text-lg font-black text-[#654997] shadow-sm sm:size-10">☾</span>
+            <span className="relative grid size-9 translate-y-1 rotate-12 place-items-center rounded-xl bg-[#654997] text-base font-black text-white shadow-sm sm:size-10">?</span>
+          </div>
+          <div className="flex flex-col justify-center p-3 sm:p-4">
+            <h2 className="text-sm font-black text-amiko-ink">Memoria visual</h2>
+            <p className="mt-1 text-xs font-bold leading-4 text-amiko-muted">Mira y recuerda la primera figura</p>
           </div>
         </Link>
       </section>
