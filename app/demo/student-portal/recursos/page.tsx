@@ -10,6 +10,15 @@ import { usePathname, useRouter } from "next/navigation";
 
 const tools = [
   {
+    title: "Dónde viven los animales",
+    description: "Práctica de Ciencias",
+    bg: "bg-amber-50/50",
+    border: "border-amber-100/60 hover:border-amber-200/80",
+    iconBg: "bg-amber-100/80 shadow-sm",
+    emojiUrl: "/habitats/emoji_u1f42c.svg",
+    route: "habitats",
+  },
+  {
     title: "Zona de calma",
     description: "Respira un momento",
     bg: "bg-sky-50/50",

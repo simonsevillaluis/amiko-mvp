@@ -6,6 +6,7 @@ import { AmikoIcon } from "@/components/amiko-icon";
 import { StudentButton } from "@/components/student-button";
 import { AmikoMark } from "@/components/student-portal-icons";
 import { studentPortalTasks } from "@/lib/student-mock-data";
+import { StudentAnimalHabitats } from "@/components/student-animal-habitats";
 import { StudentAdventure } from "@/components/student-adventure";
 import { createClient } from "@/lib/supabase/client";
 
@@ -215,7 +216,7 @@ export default function AventuraPage() {
   }, [router, basePath]);
 
   useEffect(() => {
-    if (mockTask || isDemo) return;
+    if (mockTask || isDemo || taskId === "task-3-v2") return;
 
     const supabase = createClient();
     supabase.auth.getUser().then(async ({ data: { user } }) => {
@@ -243,6 +244,8 @@ export default function AventuraPage() {
       setLoadState("done");
     });
   }, [taskId, mockTask, isDemo]);
+
+  if (taskId === "task-3-v2") return <StudentAnimalHabitats />;
 
   // Mock task found — use the rich existing experience
   if (mockTask) {

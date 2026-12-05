@@ -167,22 +167,6 @@ export const childTasks: ChildTask[] = [
     ],
   },
   {
-    id: "task-3-v2",
-    title: "Dónde viven los animales",
-    subject: "Ciencias",
-    icon: "science",
-    reward: "Respirar tranquilo",
-    rewardIcon: "calm",
-    taskType: "science",
-    taskDescription: "Busca el lugar donde vive cada animal.",
-    tutorNote: "El delfín vive en el mar. El camello vive en el desierto. El oso polar vive en el Ártico, donde hay hielo.",
-    steps: [
-      { number: 1, instruction: "Lee los nombres: delfín, camello y oso polar.", visualSupport: "Animales", icon: "look" },
-      { number: 2, instruction: "¿Dónde vive el delfín? Dilo en voz alta.", visualSupport: "Lugar donde vive", icon: "home" },
-      { number: 3, instruction: "Di dónde viven el camello y el oso polar.", visualSupport: "Mar, desierto y hielo", icon: "write" },
-    ],
-  },
-  {
     id: "task-4-v2",
     title: "Número que falta",
     subject: "Matemáticas",
