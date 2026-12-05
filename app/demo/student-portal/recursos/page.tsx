@@ -42,6 +42,24 @@ const tools = [
     emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Artist%20palette/3D/artist_palette_3d.png",
     route: "dibujar",
   },
+  {
+    title: "Encuentra la diferente",
+    description: "Busca la figura que no se repite",
+    bg: "bg-pink-50/50",
+    border: "border-pink-100/60 hover:border-pink-200/80",
+    iconBg: "bg-pink-100/80 shadow-sm",
+    emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Magnifying%20glass%20tilted%20left/3D/magnifying_glass_tilted_left_3d.png",
+    route: "diferente",
+  },
+  {
+    title: "Cuenta y compara",
+    description: "Elige la figura que aparece más",
+    bg: "bg-teal-50/50",
+    border: "border-teal-100/60 hover:border-teal-200/80",
+    iconBg: "bg-teal-100/80 shadow-sm",
+    emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Abacus/3D/abacus_3d.png",
+    route: "contar",
+  },
 ];
 
 export default function DemoRecursosPage() {

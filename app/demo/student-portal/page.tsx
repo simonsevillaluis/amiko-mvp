@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AmikoIcon } from "@/components/amiko-icon";
 import { StudentPortalIcon, AmikoMark } from "@/components/student-portal-icons";
 import { StudentTaskWorkspace } from "@/components/student-task-workspace";
@@ -222,7 +222,7 @@ function TaskCard({
     <button
       type="button"
       onClick={onSelect}
-      className={`group focus-ring w-[260px] shrink-0 snap-start rounded-[22px] border-2 ${subjectStyles.bg} bg-white p-4 text-left shadow-card transition-all duration-200 active:scale-[0.97] flex flex-col gap-3`}
+      className={`group focus-ring w-[min(260px,100%)] shrink-0 snap-start rounded-[22px] border-2 ${subjectStyles.bg} bg-white p-4 text-left shadow-card transition-all duration-200 active:scale-[0.97] flex flex-col gap-3`}
     >
       {/* Icon + subject + status emoji */}
       <div className="flex items-start justify-between gap-2">
@@ -257,14 +257,14 @@ function TaskCard({
       </div>
 
       {/* Status badge + action */}
-      <div className="flex items-center justify-between gap-2">
-        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black ${config.badgeBg}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-black ${config.badgeBg}`}>
           <span className={`h-2 w-2 rounded-full ${config.dotColor}`} />
           {config.label}
         </span>
-        <StudentButton as="span" variant={config.actionVariant} isGroupChild className="min-h-9 px-4 text-xs">
+        <StudentButton as="span" variant={config.actionVariant} isGroupChild className="min-h-9 shrink-0 whitespace-nowrap px-3 text-xs">
           {resumeStep ? `Retomar paso ${resumeStep}` : config.actionLabel}
-          <AmikoIcon name={config.actionIcon} className="h-3.5 w-3.5" />
+          <AmikoIcon name={config.actionIcon} className="h-3.5 w-3.5 shrink-0" />
         </StudentButton>
       </div>
     </button>
@@ -378,6 +378,7 @@ export default function DemoStudentPortalPage() {
     : "/demo/student-portal";
   const isDemo = basePath === "/demo/student-portal";
   const [showCheckin, setShowCheckin] = useState(false);
+  const assignedTasksRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<StudentView>("home");
   const [selectedTask, setSelectedTask] = useState<StudentPortalTask | null>(null);
   const [taskProgressMap, setTaskProgressMap] = useState<
@@ -628,9 +629,15 @@ export default function DemoStudentPortalPage() {
             })()}
           </button>
         </div>
-        {/* Horizontal snap scroll — hides completed tasks */}
-        <div className="-mx-4 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="flex gap-3 px-4 snap-x snap-mandatory">
+        <div
+          id="lista-tareas-asignadas"
+          ref={assignedTasksRef}
+          role="region"
+          aria-label="Lista de tareas asignadas"
+          tabIndex={0}
+          className="focus-ring max-w-full snap-x snap-proximity overflow-x-auto rounded-xl pb-3 [scrollbar-width:thin] [scrollbar-color:#94a3b8_transparent]"
+        >
+          <div className="flex gap-3 py-1">
             {studentPortalTasks
               .filter((task) => (taskProgressMap[task.id]?.status ?? "por_empezar") !== "terminada")
               .map((task) => {
@@ -652,6 +659,28 @@ export default function DemoStudentPortalPage() {
               })}
           </div>
         </div>
+        {studentPortalTasks.filter((task) => taskProgressMap[task.id]?.status !== "terminada").length > 1 && (
+          <div className="mt-1 flex justify-end gap-2">
+            {([-1, 1] as const).map((direction) => (
+              <button
+                key={direction}
+                type="button"
+                aria-label={direction < 0 ? "Tarea anterior" : "Tarea siguiente"}
+                aria-controls="lista-tareas-asignadas"
+                className="focus-ring grid size-11 place-items-center rounded-full border border-slate-200 bg-white text-amiko-navy hover:bg-amiko-sky"
+                onClick={() => {
+                  const list = assignedTasksRef.current;
+                  const card = list?.querySelector("button");
+                  if (!list || !card) return;
+                  const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+                  list.scrollBy({ left: direction * (card.offsetWidth + 12), behavior });
+                }}
+              >
+                <AmikoIcon name="chevron" className={direction < 0 ? "size-4 rotate-180" : "size-4"} />
+              </button>
+            ))}
+          </div>
+        )}
         {/* "Ver más" link shown when all visible tasks are done */}
         {studentPortalTasks.every((t) => taskProgressMap[t.id]?.status === "terminada") && (
           <div className="flex flex-col items-center justify-center gap-3 py-6 text-center">

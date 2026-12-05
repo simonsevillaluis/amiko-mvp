@@ -33,6 +33,26 @@ const memory: Round[] = [
   { sequence: ["círculo", "rombo", "luna", "sol"], options: ["luna", "círculo", "sol"], answer: "círculo", hint: "Vuelve a mirar la primera figura." },
 ];
 
+
+const oddOneOut: Round[] = [
+  { sequence: ["luna", "luna", "sol"], options: ["luna", "sol"], answer: "sol", hint: "Hay dos lunas y un solo sol." },
+  { sequence: ["rombo", "nube", "rombo", "estrella", "nube"], options: ["estrella", "rombo", "nube"], answer: "estrella", hint: "El rombo y la nube aparecen dos veces." },
+  { sequence: ["círculo", "luna", "sol", "círculo", "sol"], options: ["sol", "círculo", "luna"], answer: "luna", hint: "Busca la figura que no se repite." },
+];
+
+const count: Round[] = [
+  { sequence: ["sol", "nube", "sol"], options: ["nube", "sol"], answer: "sol", hint: "Cuenta dos soles y una nube." },
+  { sequence: ["nube", "luna", "luna", "nube", "luna"], options: ["luna", "nube"], answer: "luna", hint: "Hay tres lunas y dos nubes." },
+  { sequence: ["rombo", "estrella", "círculo", "rombo", "estrella", "rombo"], options: ["círculo", "estrella", "rombo"], answer: "rombo", hint: "Cuenta los tres rombos." },
+];
+
+const activities = {
+  patterns: { title: "Sigue el patrón", question: "¿Qué figura sigue?", rounds: patterns },
+  memory: { title: "Memoria visual", question: "¿Cuál viste primero?", rounds: memory },
+  odd: { title: "Encuentra la diferente", question: "¿Qué figura aparece una sola vez?", rounds: oddOneOut },
+  count: { title: "Cuenta y compara", question: "¿Qué figura aparece más veces?", rounds: count },
+};
+
 function Figure({ name }: { name: SymbolName }) {
   const { mark, color } = symbols[name];
   return (
@@ -43,12 +63,11 @@ function Figure({ name }: { name: SymbolName }) {
   );
 }
 
-export function StudentLogicActivity({ kind }: { kind: "patterns" | "memory" }) {
+export function StudentLogicActivity({ kind }: { kind: keyof typeof activities }) {
   const pathname = usePathname();
   const resources = pathname.startsWith("/demo/") ? "/demo/student-portal/recursos" : "/student-portal/recursos";
   const isMemory = kind === "memory";
-  const rounds = isMemory ? memory : patterns;
-  const title = isMemory ? "Memoria visual" : "Sigue el patrón";
+  const { rounds, title, question } = activities[kind];
   const [roundIndex, setRoundIndex] = useState(0);
   const [recall, setRecall] = useState(false);
   const [feedback, setFeedback] = useState<"correct" | "retry" | null>(null);
@@ -72,12 +91,12 @@ export function StudentLogicActivity({ kind }: { kind: "patterns" | "memory" }) 
         <div className="space-y-5 rounded-[22px] border border-slate-100 bg-white p-4 shadow-card">
           <p className="text-sm font-bold text-amiko-muted">Reto {roundIndex + 1} de {rounds.length}</p>
           <h2 className="text-lg font-black text-amiko-ink">
-            {isMemory ? (recall ? "¿Cuál viste primero?" : "Mira la primera figura.") : "¿Qué figura sigue?"}
+            {isMemory && !recall ? "Mira la primera figura." : question}
           </h2>
           {(!isMemory || !recall) && (
             <ol aria-label="Figuras en orden" className="flex flex-wrap justify-center gap-2 rounded-2xl bg-amiko-sky p-3">
               {round.sequence.map((name, index) => <li key={index}><Figure name={name} /></li>)}
-              {!isMemory && <li aria-label="Figura faltante" className="grid place-items-center px-2 text-2xl font-black">?</li>}
+              {kind === "patterns" && <li aria-label="Figura faltante" className="grid place-items-center px-2 text-2xl font-black">?</li>}
             </ol>
           )}
           {isMemory && !recall ? (
