@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { StudentButton } from "@/components/student-button";
-import { StudentNumberTrail } from "@/components/student-number-trail";
 
 const symbols = {
   estrella: { mark: "★", color: "text-amber-700" },
@@ -56,15 +55,9 @@ const activities = {
 
 type ActivityKind = keyof typeof activities;
 const activityOrder: ActivityKind[] = ["patterns", "odd", "count", "memory"];
-type Challenge = { kind: ActivityKind; round: Round } | { kind: "numberTrail" };
-
-const mixedRounds: Challenge[] = patterns.flatMap((_, index): Challenge[] => {
-  const figures: Challenge[] = activityOrder.map((kind) => ({
-    kind,
-    round: activities[kind].rounds[index],
-  }));
-  return index === 0 ? [...figures, { kind: "numberTrail" }] : figures;
-});
+const mixedRounds = patterns.flatMap((_, index) =>
+  activityOrder.map((kind) => ({ kind, round: activities[kind].rounds[index] })),
+);
 
 function Figure({ name }: { name: SymbolName }) {
   const { mark, color } = symbols[name];
@@ -89,9 +82,9 @@ export function StudentLogicActivity({ kind }: { kind: ActivityKind | "mixed" })
   const [feedback, setFeedback] = useState<"correct" | "retry" | null>(null);
   const [showHint, setShowHint] = useState(false);
   const current = rounds[roundIndex];
-  const round = current && "round" in current ? current.round : undefined;
+  const round = current?.round;
   const isMemory = current?.kind === "memory";
-  const question = current && current.kind !== "numberTrail" ? activities[current.kind].question : "";
+  const question = current ? activities[current.kind].question : "";
 
   function goToRound(index: number) {
     setRoundIndex(index);
@@ -106,12 +99,7 @@ export function StudentLogicActivity({ kind }: { kind: ActivityKind | "mixed" })
         Volver a Recursos
       </StudentButton>
       <h1 className="text-2xl font-black text-amiko-navy">{title}</h1>
-      {current?.kind === "numberTrail" ? (
-        <div className="space-y-4 rounded-[22px] border border-slate-100 bg-white p-4 shadow-card">
-          <p className="text-sm font-bold text-amiko-muted">Reto {roundIndex + 1} de {rounds.length}</p>
-          <StudentNumberTrail onNext={() => goToRound(roundIndex + 1)} />
-        </div>
-      ) : round ? (
+      {round ? (
         <div className="space-y-5 rounded-[22px] border border-slate-100 bg-white p-4 shadow-card">
           <p className="text-sm font-bold text-amiko-muted">Reto {roundIndex + 1} de {rounds.length}</p>
           <h2 className="text-lg font-black text-amiko-ink">

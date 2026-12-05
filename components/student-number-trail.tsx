@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { AmikoMark } from "@/components/student-portal-icons";
 import { StudentButton } from "@/components/student-button";
 
@@ -13,7 +14,9 @@ const stations = [
   { x: 54, y: 15 },
 ];
 
-export function StudentNumberTrail({ onNext }: { onNext: () => void }) {
+export function StudentNumberTrail() {
+  const pathname = usePathname();
+  const resources = pathname.startsWith("/demo/") ? "/demo/student-portal/recursos" : "/student-portal/recursos";
   const [visited, setVisited] = useState(0);
   const [retry, setRetry] = useState(false);
   const finished = visited === stations.length;
@@ -29,9 +32,10 @@ export function StudentNumberTrail({ onNext }: { onNext: () => void }) {
   }
 
   return (
-    <div className="space-y-4">
+    <section className="mx-auto max-w-sm space-y-4 pb-20">
+      <StudentButton href={resources} variant="tertiary" className="min-h-11 px-4 text-sm">Volver a Recursos</StudentButton>
       <div>
-        <h2 className="text-lg font-black text-amiko-ink">Ruta espacial</h2>
+        <h1 className="text-2xl font-black text-amiko-navy">Ruta espacial</h1>
         <p className="mt-1 text-sm font-bold text-amiko-muted">Toca los números del 1 al 6 en orden.</p>
       </div>
 
@@ -89,10 +93,10 @@ export function StudentNumberTrail({ onNext }: { onNext: () => void }) {
         {finished ? "¡Llegaste con Amiko!" : retry ? `Busca el número ${visited + 1}.` : `${visited} de 6 números encontrados`}
       </p>
       {finished && (
-        <StudentButton type="button" className="min-h-12 w-full px-4" onClick={onNext}>
-          Siguiente reto
+        <StudentButton type="button" className="min-h-12 w-full px-4" onClick={() => setVisited(0)}>
+          Volver a jugar
         </StudentButton>
       )}
-    </div>
+    </section>
   );
 }
