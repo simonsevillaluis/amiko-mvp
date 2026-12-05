@@ -6,7 +6,7 @@ export default function DemoStudentPortalLayout({
   children: React.ReactNode;
 }) {
   return (
-    <StudentShell basePath="/demo/student-portal">
+    <StudentShell basePath="/demo/student-portal" showAdultReturn={false}>
       {children}
     </StudentShell>
   );
