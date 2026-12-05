@@ -378,7 +378,7 @@ export default function DemoStudentPortalPage() {
     : "/demo/student-portal";
   const isDemo = basePath === "/demo/student-portal";
   const [showCheckin, setShowCheckin] = useState(false);
-  const assignedTasksRef = useRef<HTMLDivElement>(null);
+  const taskDrag = useRef<{ pointerId: number; startX: number; scrollLeft: number } | null>(null);
   const [view, setView] = useState<StudentView>("home");
   const [selectedTask, setSelectedTask] = useState<StudentPortalTask | null>(null);
   const [taskProgressMap, setTaskProgressMap] = useState<
@@ -631,11 +631,37 @@ export default function DemoStudentPortalPage() {
         </div>
         <div
           id="lista-tareas-asignadas"
-          ref={assignedTasksRef}
           role="region"
           aria-label="Lista de tareas asignadas"
           tabIndex={0}
-          className="focus-ring max-w-full snap-x snap-proximity overflow-x-auto rounded-xl pb-3 [scrollbar-width:thin] [scrollbar-color:#94a3b8_transparent]"
+          className="focus-ring max-w-full select-none overflow-x-auto rounded-xl pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_button]:cursor-grab [&_button:active]:cursor-grabbing"
+          onDragStart={(event) => event.preventDefault()}
+          onPointerDown={(event) => {
+            if (event.pointerType !== "mouse" || event.button !== 0) return;
+            taskDrag.current = {
+              pointerId: event.pointerId,
+              startX: event.clientX,
+              scrollLeft: event.currentTarget.scrollLeft,
+            };
+          }}
+          onPointerMove={(event) => {
+            const drag = taskDrag.current;
+            if (!drag || drag.pointerId !== event.pointerId) return;
+
+            const list = event.currentTarget;
+            const distance = event.clientX - drag.startX;
+            if (!list.hasPointerCapture(event.pointerId)) {
+              if (Math.abs(distance) < 6 || list.scrollWidth <= list.clientWidth) return;
+              // Once dragging starts, releasing targets the list instead of opening a card.
+              list.setPointerCapture(event.pointerId);
+            }
+            list.scrollLeft = drag.scrollLeft - distance;
+          }}
+          onPointerUp={() => { taskDrag.current = null; }}
+          onPointerCancel={() => { taskDrag.current = null; }}
+          onPointerLeave={(event) => {
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) taskDrag.current = null;
+          }}
         >
           <div className="flex gap-3 py-1">
             {studentPortalTasks
@@ -659,28 +685,6 @@ export default function DemoStudentPortalPage() {
               })}
           </div>
         </div>
-        {studentPortalTasks.filter((task) => taskProgressMap[task.id]?.status !== "terminada").length > 1 && (
-          <div className="mt-1 flex justify-end gap-2">
-            {([-1, 1] as const).map((direction) => (
-              <button
-                key={direction}
-                type="button"
-                aria-label={direction < 0 ? "Tarea anterior" : "Tarea siguiente"}
-                aria-controls="lista-tareas-asignadas"
-                className="focus-ring grid size-11 place-items-center rounded-full border border-slate-200 bg-white text-amiko-navy hover:bg-amiko-sky"
-                onClick={() => {
-                  const list = assignedTasksRef.current;
-                  const card = list?.querySelector("button");
-                  if (!list || !card) return;
-                  const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
-                  list.scrollBy({ left: direction * (card.offsetWidth + 12), behavior });
-                }}
-              >
-                <AmikoIcon name="chevron" className={direction < 0 ? "size-4 rotate-180" : "size-4"} />
-              </button>
-            ))}
-          </div>
-        )}
         {/* "Ver más" link shown when all visible tasks are done */}
         {studentPortalTasks.every((t) => taskProgressMap[t.id]?.status === "terminada") && (
           <div className="flex flex-col items-center justify-center gap-3 py-6 text-center">
