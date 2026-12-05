@@ -53,6 +53,12 @@ const activities = {
   count: { title: "Cuenta y compara", question: "¿Qué figura aparece más veces?", rounds: count },
 };
 
+type ActivityKind = keyof typeof activities;
+const activityOrder: ActivityKind[] = ["patterns", "odd", "count", "memory"];
+const mixedRounds = patterns.flatMap((_, index) =>
+  activityOrder.map((kind) => ({ kind, round: activities[kind].rounds[index] })),
+);
+
 function Figure({ name }: { name: SymbolName }) {
   const { mark, color } = symbols[name];
   return (
@@ -63,16 +69,22 @@ function Figure({ name }: { name: SymbolName }) {
   );
 }
 
-export function StudentLogicActivity({ kind }: { kind: keyof typeof activities }) {
+export function StudentLogicActivity({ kind }: { kind: ActivityKind | "mixed" }) {
   const pathname = usePathname();
   const resources = pathname.startsWith("/demo/") ? "/demo/student-portal/recursos" : "/student-portal/recursos";
-  const isMemory = kind === "memory";
-  const { rounds, title, question } = activities[kind];
+  const matchedActivity = kind === "mixed" ? null : activities[kind];
+  const title = matchedActivity?.title ?? "Retos de lógica";
+  const rounds = kind === "mixed"
+    ? mixedRounds
+    : activities[kind].rounds.map((round) => ({ kind, round }));
   const [roundIndex, setRoundIndex] = useState(0);
   const [recall, setRecall] = useState(false);
   const [feedback, setFeedback] = useState<"correct" | "retry" | null>(null);
   const [showHint, setShowHint] = useState(false);
-  const round = rounds[roundIndex];
+  const current = rounds[roundIndex];
+  const round = current?.round;
+  const isMemory = current?.kind === "memory";
+  const question = current ? activities[current.kind].question : "";
 
   function goToRound(index: number) {
     setRoundIndex(index);
@@ -96,7 +108,7 @@ export function StudentLogicActivity({ kind }: { kind: keyof typeof activities }
           {(!isMemory || !recall) && (
             <ol aria-label="Figuras en orden" className="flex flex-wrap justify-center gap-2 rounded-2xl bg-amiko-sky p-3">
               {round.sequence.map((name, index) => <li key={index}><Figure name={name} /></li>)}
-              {kind === "patterns" && <li aria-label="Figura faltante" className="grid place-items-center px-2 text-2xl font-black">?</li>}
+              {current?.kind === "patterns" && <li aria-label="Figura faltante" className="grid place-items-center px-2 text-2xl font-black">?</li>}
             </ol>
           )}
           {isMemory && !recall ? (
@@ -139,7 +151,7 @@ export function StudentLogicActivity({ kind }: { kind: keyof typeof activities }
         </div>
       ) : (
         <div className="space-y-4 rounded-[22px] bg-amiko-mint p-5">
-          <p role="status" className="font-black">Completaste los tres retos.</p>
+          <p role="status" className="font-black">¡Completaste todos los retos!</p>
           <StudentButton type="button" className="min-h-11 px-4" onClick={() => goToRound(0)}>Volver a jugar</StudentButton>
         </div>
       )}

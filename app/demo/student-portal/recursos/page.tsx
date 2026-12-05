@@ -7,6 +7,15 @@ import { usePathname, useRouter } from "next/navigation";
 
 const tools = [
   {
+    title: "Retos de lógica",
+    description: "Patrones, memoria y conteo en una partida",
+    bg: "bg-emerald-50/50",
+    border: "border-emerald-100/60 hover:border-emerald-200/80",
+    iconBg: "bg-emerald-100/80 shadow-sm",
+    emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Brain/3D/brain_3d.png",
+    route: "retos",
+  },
+  {
     title: "Zona de calma",
     description: "Respira un momento",
     bg: "bg-sky-50/50",
@@ -16,24 +25,6 @@ const tools = [
     route: "calma",
   },
   {
-    title: "Sigue el patrón",
-    description: "Elige la figura que sigue",
-    bg: "bg-emerald-50/50",
-    border: "border-emerald-100/60 hover:border-emerald-200/80",
-    iconBg: "bg-emerald-100/80 shadow-sm",
-    emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Glowing%20star/3D/glowing_star_3d.png",
-    route: "patrones",
-  },
-  {
-    title: "Memoria visual",
-    description: "Mira y recuerda una figura",
-    bg: "bg-orange-50/50",
-    border: "border-orange-100/60 hover:border-orange-200/80",
-    iconBg: "bg-orange-100/80 shadow-sm",
-    emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Brain/3D/brain_3d.png",
-    route: "memoria",
-  },
-  {
     title: "Dibujar",
     description: "Expresar una idea",
     bg: "bg-purple-50/50",
@@ -41,24 +32,6 @@ const tools = [
     iconBg: "bg-purple-100/80 shadow-sm",
     emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Artist%20palette/3D/artist_palette_3d.png",
     route: "dibujar",
-  },
-  {
-    title: "Encuentra la diferente",
-    description: "Busca la figura que no se repite",
-    bg: "bg-pink-50/50",
-    border: "border-pink-100/60 hover:border-pink-200/80",
-    iconBg: "bg-pink-100/80 shadow-sm",
-    emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Magnifying%20glass%20tilted%20left/3D/magnifying_glass_tilted_left_3d.png",
-    route: "diferente",
-  },
-  {
-    title: "Cuenta y compara",
-    description: "Elige la figura que aparece más",
-    bg: "bg-teal-50/50",
-    border: "border-teal-100/60 hover:border-teal-200/80",
-    iconBg: "bg-teal-100/80 shadow-sm",
-    emojiUrl: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Abacus/3D/abacus_3d.png",
-    route: "contar",
   },
 ];
 
@@ -102,11 +75,11 @@ export default function DemoRecursosPage() {
               if (soundSettings.canPlay()) playSound("tap");
               router.push(`${basePath}/recursos/${tool.route}`);
             }}
-            className={`focus-ring flex min-h-36 flex-col items-start justify-between rounded-[22px] border-2 ${tool.border} ${tool.bg} p-4 text-left shadow-sm transition active:scale-95`}
+            className={`focus-ring ${tool.route === "retos" ? "col-span-2 flex min-h-24 items-center gap-4" : "flex min-h-36 flex-col items-start justify-between"} rounded-[22px] border-2 ${tool.border} ${tool.bg} p-4 text-left shadow-sm transition active:scale-95`}
           >
             <span className={`flex h-14 w-14 items-center justify-center rounded-2xl ${tool.iconBg} bg-white/70 p-1`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={tool.emojiUrl} alt={tool.title} className="h-10 w-10 object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.style.display = "none"; }} />
+              <img src={tool.emojiUrl} alt="" className="h-10 w-10 object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.style.display = "none"; }} />
             </span>
             <span>
               <span className="block text-sm font-black text-amiko-ink">
