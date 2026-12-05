@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { StudentButton } from "@/components/student-button";
-import { pictureRounds, StudentPicturePieces } from "@/components/student-picture-pieces";
 
 const symbols = {
   estrella: { mark: "★", color: "text-amber-700" },
@@ -55,13 +54,10 @@ const activities = {
 };
 
 type ActivityKind = keyof typeof activities;
-const activityOrder: ActivityKind[] = ["patterns", "odd", "count"];
-type LogicEntry = {kind:ActivityKind;round:Round} | {kind:"picture";index:number};
-const mixedRounds = patterns.flatMap<LogicEntry>((_, index) => [
-  ...(index === 0 ? [{kind:"picture" as const,index}] : []),
-  ...activityOrder.map((kind) => ({ kind, round: activities[kind].rounds[index] })),
-  ...(index > 0 && index < pictureRounds.length ? [{kind:"picture" as const,index}] : []),
-]);
+const activityOrder: ActivityKind[] = ["patterns", "odd", "count", "memory"];
+const mixedRounds = patterns.flatMap((_, index) =>
+  activityOrder.map((kind) => ({ kind, round: activities[kind].rounds[index] })),
+);
 
 function Figure({ name }: { name: SymbolName }) {
   const { mark, color } = symbols[name];
@@ -78,7 +74,7 @@ export function StudentLogicActivity({ kind }: { kind: ActivityKind | "mixed" })
   const resources = pathname.startsWith("/demo/") ? "/demo/student-portal/recursos" : "/student-portal/recursos";
   const matchedActivity = kind === "mixed" ? null : activities[kind];
   const title = matchedActivity?.title ?? "Retos de lógica";
-  const rounds: LogicEntry[] = kind === "mixed"
+  const rounds = kind === "mixed"
     ? mixedRounds
     : activities[kind].rounds.map((round) => ({ kind, round }));
   const [roundIndex, setRoundIndex] = useState(0);
@@ -86,9 +82,9 @@ export function StudentLogicActivity({ kind }: { kind: ActivityKind | "mixed" })
   const [feedback, setFeedback] = useState<"correct" | "retry" | null>(null);
   const [showHint, setShowHint] = useState(false);
   const current = rounds[roundIndex];
-  const round = current && current.kind !== "picture" ? current.round : undefined;
+  const round = current?.round;
   const isMemory = current?.kind === "memory";
-  const question = current && current.kind !== "picture" ? activities[current.kind].question : "";
+  const question = current ? activities[current.kind].question : "";
 
   function goToRound(index: number) {
     setRoundIndex(index);
@@ -103,12 +99,7 @@ export function StudentLogicActivity({ kind }: { kind: ActivityKind | "mixed" })
         Volver a Recursos
       </StudentButton>
       <h1 className="text-2xl font-black text-amiko-navy">{title}</h1>
-      {current?.kind === "picture" ? (
-        <div className="space-y-3 rounded-[22px] border border-slate-100 bg-white p-4 shadow-card">
-          <p className="text-sm font-bold text-amiko-muted">Reto {roundIndex + 1} de {rounds.length}</p>
-          <StudentPicturePieces key={roundIndex} index={current.index} onNext={() => goToRound(roundIndex + 1)} last={roundIndex === rounds.length - 1} />
-        </div>
-      ) : round ? (
+      {round ? (
         <div className="space-y-5 rounded-[22px] border border-slate-100 bg-white p-4 shadow-card">
           <p className="text-sm font-bold text-amiko-muted">Reto {roundIndex + 1} de {rounds.length}</p>
           <h2 className="text-lg font-black text-amiko-ink">

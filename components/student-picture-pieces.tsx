@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { StudentButton } from "@/components/student-button";
 import { playSound } from "@/lib/sounds";
 import { soundSettings } from "@/lib/student-sound-settings";
@@ -14,7 +15,7 @@ const parts = {
 type Piece = keyof typeof parts;
 const size = {w:80,h:60};
 
-export const pictureRounds = [
+const pictureRounds = [
   { missing:"moon", position:"arriba a la derecha", clue:"Mira arriba a la derecha: el recorte continúa el borde redondo de la luna.", options:["hills","moon","window","planet"] },
   { missing:"window", position:"en el centro", clue:"Mira el cuerpo del cohete. Le falta una parte que va en el centro.", options:["planet","hills","moon","window"] },
   { missing:"planet", position:"arriba a la izquierda", clue:"Mira arriba a la izquierda: sigue la línea del anillo naranja.", options:["planet","moon","window","hills"] },
@@ -48,7 +49,7 @@ function PieceArt({name}: {name:Piece}) {
   return <svg viewBox={`${x} ${y} ${size.w} ${size.h}`} className="block w-full rounded-lg" aria-hidden="true" focusable="false"><SceneArt /></svg>;
 }
 
-export function StudentPicturePieces({index,onNext,last}: {index:number;onNext:()=>void;last:boolean}) {
+function StudentPicturePieces({index,onNext,last}: {index:number;onNext:()=>void;last:boolean}) {
   const data=pictureRounds[index];
   const missing=parts[data.missing];
   const hintId=useId();
@@ -93,4 +94,38 @@ export function StudentPicturePieces({index,onNext,last}: {index:number;onNext:(
       <p hidden={!hint} id={hintId} className="text-sm font-bold text-amiko-muted">{data.clue}</p>
     </>}
   </>;
+}
+
+export function StudentPictureGame() {
+  const pathname = usePathname();
+  const resources = pathname.startsWith("/demo/") ? "/demo/student-portal/recursos" : "/student-portal/recursos";
+  const [index, setIndex] = useState(0);
+
+  return (
+    <section className="mx-auto max-w-sm space-y-4 pb-20">
+      <StudentButton href={resources} variant="tertiary" className="min-h-11 px-4 text-sm">Volver a Recursos</StudentButton>
+      <h1 className="text-2xl font-black text-amiko-navy">Piezas visuales</h1>
+      {index < pictureRounds.length ? (
+        <div className="space-y-3 rounded-[22px] border border-slate-100 bg-white p-4 shadow-card">
+          <p className="text-sm font-bold text-amiko-muted">Reto {index + 1} de {pictureRounds.length}</p>
+          <StudentPicturePieces key={index} index={index} last={index + 1 === pictureRounds.length} onNext={() => setIndex(index + 1)} />
+        </div>
+      ) : (
+        <div className="space-y-4 rounded-[22px] bg-amiko-mint p-5">
+          <p role="status" className="font-black">¡Completaste las tres imágenes!</p>
+          <StudentButton type="button" className="min-h-11 px-4" onClick={() => setIndex(0)}>Volver a jugar</StudentButton>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function PicturePiecesCover() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" className="block aspect-[4/3] w-full">
+      <SceneArt />
+      <rect x="120" y="67" width="80" height="60" rx="7" fill="#f8fbff" stroke="#88a7d0" strokeWidth="3" strokeDasharray="6 4" />
+      <text x="160" y="106" textAnchor="middle" fill="#173263" fontSize="28" fontWeight="800">?</text>
+    </svg>
+  );
 }
